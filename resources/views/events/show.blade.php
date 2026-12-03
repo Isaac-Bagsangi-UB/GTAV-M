@@ -59,9 +59,21 @@
                 </dl>
             </div>
 
-            @if ($event->speakers->isNotEmpty())
-                <div class="card">
-                    <h2>Speakers</h2>
+            <div class="card">
+                <h2>Organizer</h2>
+                @if ($event->organizer)
+                    <p><strong>{{ $event->organizer->name }}</strong></p>
+                    <p class="muted small">{{ $event->organizer->roleLabel() }}@if ($event->organizer->company) · {{ $event->organizer->company }}@endif</p>
+                @else
+                    <p class="muted">Organizer details will be announced soon.</p>
+                @endif
+            </div>
+
+            <div class="card">
+                <h2>Speakers</h2>
+                @if ($event->speakers->isEmpty())
+                    <p class="muted">Speaker details will be announced soon.</p>
+                @else
                     <ul class="plain">
                         @foreach ($event->speakers as $speaker)
                             <li>
@@ -73,8 +85,26 @@
                             </li>
                         @endforeach
                     </ul>
-                </div>
-            @endif
+                @endif
+            </div>
+
+            <div class="card">
+                <h2>Event staff</h2>
+                @if ($event->staff->isEmpty())
+                    <p class="muted">Staff details will be announced soon.</p>
+                @else
+                    <ul class="plain">
+                        @foreach ($event->staff as $staffMember)
+                            <li>
+                                <div>
+                                    <strong>{{ $staffMember->name }}</strong>
+                                    <div class="muted small">{{ $staffMember->roleLabel() }}@if ($staffMember->company) · {{ $staffMember->company }}@endif</div>
+                                </div>
+                            </li>
+                        @endforeach
+                    </ul>
+                @endif
+            </div>
 
             @if ($event->children->isNotEmpty())
                 <h2>Sessions inside this event</h2>

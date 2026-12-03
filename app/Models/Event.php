@@ -37,7 +37,7 @@ class Event extends Model
     ];
 
     protected $fillable = [
-        'chapter_id', 'parent_id', 'title', 'type', 'description', 'venue', 'city',
+        'chapter_id', 'parent_id', 'created_by', 'title', 'type', 'description', 'venue', 'city',
         'starts_at', 'ends_at', 'registration_opens_at', 'registration_closes_at',
         'capacity', 'ticket_price', 'status',
     ];
@@ -59,6 +59,11 @@ class Event extends Model
     public function chapter(): BelongsTo
     {
         return $this->belongsTo(Chapter::class);
+    }
+
+    public function organizer(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'created_by');
     }
 
     public function parent(): BelongsTo
@@ -92,6 +97,13 @@ class Event extends Model
     public function speakers(): BelongsToMany
     {
         return $this->belongsToMany(User::class, 'event_speaker')->withPivot('topic')->withTimestamps();
+    }
+
+    public function staff(): BelongsToMany
+    {
+        return $this->belongsToMany(User::class, 'event_staff')
+            ->withPivot('assigned_by')
+            ->withTimestamps();
     }
 
     public function materials(): HasMany

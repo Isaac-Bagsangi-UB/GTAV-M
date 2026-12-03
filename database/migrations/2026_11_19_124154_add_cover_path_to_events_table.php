@@ -13,9 +13,9 @@ return new class extends Migration
     {
         Schema::table('events', function (Blueprint $table) {
             // Venue photo on the private disk; events without one show a drawn cover instead.
-            $table->string('cover_path')->nullable()->after('city');
+            $table->string('cover_path')->nullable();
             // Photographer credit shown under the photo, e.g. for Creative Commons pictures.
-            $table->string('cover_credit', 255)->nullable()->after('cover_path');
+            $table->string('cover_credit', 255)->nullable();
         });
     }
 

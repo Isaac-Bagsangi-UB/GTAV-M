@@ -8,6 +8,7 @@ use App\Models\Registration;
 use App\Models\User;
 use App\Services\CheckInService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Gate;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
@@ -52,8 +53,8 @@ class GateCheckInTest extends TestCase
     public function test_repeat_scans_of_one_ticket_show_as_one_line_with_a_count(): void
     {
         $event = Event::factory()->happeningNow()->create();
-        $jordan = Registration::factory()->for($event)->for(User::factory()->state(['name' => 'Jordan Reyes']))->create();
-        $sam = Registration::factory()->for($event)->for(User::factory()->state(['name' => 'Sam Cruz']))->create();
+        $jordan = Registration::factory()->for($event)->for(User::factory()->state(['first_name' => 'Jordan', 'last_name' => 'Reyes']))->create();
+        $sam = Registration::factory()->for($event)->for(User::factory()->state(['first_name' => 'Sam', 'last_name' => 'Cruz']))->create();
         Sanctum::actingAs(User::factory()->gateStaff($event->chapter)->create());
 
         foreach ([$jordan, $jordan, $jordan, $sam] as $registration) {
@@ -91,6 +92,37 @@ class GateCheckInTest extends TestCase
         $this->postJson('/api/v1/checkins/scan', ['event_id' => $event->id, 'code' => 'EX-ANYTHING'])->assertForbidden();
     }
 
+    public function test_only_gate_staff_can_scan_through_the_web_and_api(): void
+    {
+        $event = Event::factory()->happeningNow()->create();
+        $manager = User::factory()->chapterManager($event->chapter)->create();
+        $admin = User::factory()->admin()->create();
+        $gateStaff = User::factory()->gateStaff($event->chapter)->create();
+
+        $this->assertTrue(Gate::forUser($gateStaff)->allows('scan-event', $event));
+        $this->assertFalse(Gate::forUser($manager)->allows('scan-event', $event));
+        $this->assertFalse(Gate::forUser($admin)->allows('scan-event', $event));
+
+        foreach ([$manager, $admin] as $user) {
+            $this->actingAs($user)->get(route('gate.scanner'))->assertForbidden();
+
+            Sanctum::actingAs($user);
+            $this->postJson('/api/v1/checkins/scan', ['event_id' => $event->id, 'code' => 'EX-ANYTHING'])
+                ->assertForbidden();
+        }
+    }
+
+    public function test_chapter_managers_can_view_attendance_without_scanning(): void
+    {
+        $event = Event::factory()->happeningNow()->create();
+        $manager = User::factory()->chapterManager($event->chapter)->create();
+        Sanctum::actingAs($manager);
+
+        $this->getJson("/api/v1/events/{$event->id}/attendance")->assertOk();
+        $this->postJson('/api/v1/checkins/scan', ['event_id' => $event->id, 'code' => 'EX-ANYTHING'])
+            ->assertForbidden();
+    }
+
     public function test_attendees_cannot_use_the_scanner_endpoint(): void
     {
         $event = Event::factory()->happeningNow()->create();
@@ -102,11 +134,11 @@ class GateCheckInTest extends TestCase
     public function test_gate_staff_find_a_ticket_holder_by_name(): void
     {
         $event = Event::factory()->happeningNow()->create();
-        $attendee = User::factory()->create(['name' => 'Jordan Reyes']);
+        $attendee = User::factory()->create(['first_name' => 'Jordan', 'last_name' => 'Reyes']);
         Registration::factory()->for($event)->for($attendee)->create();
 
         $this->actingAs(User::factory()->gateStaff($event->chapter)->create())
-            ->getJson(route('gate.search', ['event_id' => $event->id, 'q' => 'Jord']))
+            ->getJson(route('gate.search', ['event_id' => $event->id, 'q' => 'Jordan Reyes']))
             ->assertOk()
             ->assertJsonPath('data.0.name', 'Jordan Reyes');
     }

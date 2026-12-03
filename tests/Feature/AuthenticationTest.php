@@ -17,11 +17,13 @@ class AuthenticationTest extends TestCase
     {
         return [
             'role' => $role,
-            'name' => 'Maria Santos',
+            'first_name' => 'Maria',
+            'last_name' => 'Santos',
             'email' => 'maria@example.com',
             'company' => 'Santos Trading',
             'password' => 'secret123',
             'password_confirmation' => 'secret123',
+            'terms' => '1',
         ];
     }
 
@@ -32,7 +34,20 @@ class AuthenticationTest extends TestCase
         $this->assertAuthenticated();
         $user = User::sole();
         $this->assertSame(User::ROLE_ATTENDEE, $user->role);
+        $this->assertSame('Maria Santos', $user->name);
+        $this->assertDatabaseHas('users', ['first_name' => 'Maria', 'last_name' => 'Santos']);
         $this->assertNotSame('secret123', $user->password, 'passwords are stored hashed');
+    }
+
+    public function test_registration_requires_terms_and_conditions_acceptance(): void
+    {
+        $data = $this->signUp(User::ROLE_ATTENDEE);
+        unset($data['terms']);
+
+        $this->post(route('register'), $data)->assertSessionHasErrors('terms');
+
+        $this->assertGuest();
+        $this->assertDatabaseCount('users', 0);
     }
 
     public function test_a_guest_speaker_can_register_themselves(): void

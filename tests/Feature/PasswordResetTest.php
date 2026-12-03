@@ -59,7 +59,8 @@ class PasswordResetTest extends TestCase
     {
         $this->post(route('register'), [
             'role' => 'attendee',
-            'name' => 'Test Person',
+            'first_name' => 'Test',
+            'last_name' => 'Person',
             'email' => 'test.person@example.com',
             'company' => 'Test Ltd',
             'password' => 'onlyletters',

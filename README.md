@@ -18,11 +18,11 @@ Repository: https://github.com/Isaac-Bagsangi-UB/GTAV-M
 
 | Role | Lands on | Can do |
 | --- | --- | --- |
-| Global Event Administrator | `/manage` | Everything: all chapters, users and roles, participation matrix, audit log, all reports |
-| Regional Chapter Manager | `/manage` | Events, capacity and cutoff rules, registrations, speakers, materials and reports for **their own chapter only** |
+| Global Event Administrator | `/manage` | All chapters, users and roles, participation matrix, audit log and reports; can view attendance but cannot scan tickets |
+| Regional Chapter Manager | `/manage` | Events, capacity and cutoff rules, registrations, speakers, materials and reports for **their own chapter only**; can view attendance but cannot scan tickets |
 | Corporate Attendee | `/my/registrations` | Sign up, register, cancel, download entry pass, certificate and materials |
 | Guest Speaker | `/speaker/sessions` | Sign up, see assigned sessions and headcount, upload and download materials, download a speaker certificate after the event |
-| Venue Gate Staff | `/gate` | Pick an event, scan passes, find an attendee by name or ticket code, see the live entry count against capacity |
+| Venue Gate Staff | `/gate` | Pick a chapter event, scan passes, find an attendee by name or ticket code, see the live entry count against capacity |
 
 Access control has two layers:
 
@@ -98,19 +98,20 @@ Password for all of them: `password`
 | Role | Email |
 | --- | --- |
 | Administrator | admin@gtavm.test |
-| Chapter manager (Asia-Pacific) | manager.apac@gtavm.test |
-| Chapter manager (Europe / Americas) | manager.eur@gtavm.test / manager.amer@gtavm.test |
-| Chapter manager (Philippines) | manager.ph@gtavm.test |
+| Chapter managers (North America / South America) | manager.amer@gtavm.test / manager.sam@gtavm.test |
+| Chapter managers (Europe / North Asia) | manager.eur@gtavm.test / manager.nas@gtavm.test |
+| Chapter managers (West Asia / East Asia) | manager.was@gtavm.test / manager.apac@gtavm.test |
+| Chapter managers (South Asia / South East Asia) | manager.sas@gtavm.test / manager.ph@gtavm.test |
 | Attendee | attendee@gtavm.test |
 | Speaker | speaker@gtavm.test |
-| Gate staff (Asia-Pacific) | gate.apac@gtavm.test |
-| Gate staff (Philippines) | gate.ph@gtavm.test (scans "Manila Members Briefing", today) |
+| Gate staff (East Asia) | gate.apac@gtavm.test |
+| Gate staff (South East Asia) | gate.ph@gtavm.test (scans "Singapore Members Briefing", today) |
 
 ## A demo that touches every requirement
 
 1. **Attendee:** log in, open *My passes*, download the entry pass for "Singapore Members Briefing" (today) and the certificate for the past expo. Browse events: the Cold Chain workshop is **sold out** (capacity rule) and the Technical Summit **opens soon** (registration window rule).
 2. **Gate staff** (phone or second browser): pick "Singapore Members Briefing", scan the QR on the pass or type its ticket code. The first scan says **LET IN**; scanning it again says **ALREADY INSIDE** with the time they entered; an unknown or cancelled ticket says **DO NOT LET IN** with the reason. *Gate activity* keeps one line per ticket and counts repeat scans. Type part of a name to find someone whose QR will not scan.
-3. **Chapter manager:** sees only Asia-Pacific figures; opens an event, exports the CSV, uploads a material, assigns a speaker, generates the three reports.
+3. **Chapter manager:** sees only their chapter figures; opens an event, exports the CSV, uploads a material, assigns a speaker, generates the three reports.
 4. **Administrator:** all chapters, the participation matrix, users and roles, the audit log of everything above.
 5. **Speaker:** sees assigned sessions, uploads slides, downloads the speaker certificate for the past expo.
 6. **Forgotten password:** on the log in page, request a reset link. With `MAIL_MAILER=log` the email is written to `storage/logs/laravel.log`; open the link from there.

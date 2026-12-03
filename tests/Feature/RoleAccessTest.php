@@ -46,10 +46,16 @@ class RoleAccessTest extends TestCase
         $ownEvent = Event::factory()->for($ownChapter)->create();
         $manager = User::factory()->chapterManager($ownChapter)->create();
 
-        $this->actingAs($manager)->get(route('manage.events.show', $ownEvent))->assertOk();
+        $this->actingAs($manager)->get(route('manage.events.show', $ownEvent))
+            ->assertOk()
+            ->assertDontSee('Open scanner');
         $this->actingAs($manager)->get(route('manage.events.show', $otherEvent))->assertForbidden();
         $this->actingAs($manager)->get(route('manage.events.export', $otherEvent))->assertForbidden();
         $this->actingAs($manager)->get('/admin/users')->assertForbidden();
+
+        $this->actingAs(User::factory()->admin()->create())->get(route('manage.events.show', $ownEvent))
+            ->assertOk()
+            ->assertDontSee('Open scanner');
     }
 
     public function test_events_created_by_a_manager_are_forced_into_their_own_chapter(): void

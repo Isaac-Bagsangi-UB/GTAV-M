@@ -72,12 +72,33 @@ class AdministrationTest extends TestCase
         $admin = User::factory()->admin()->create();
 
         $this->actingAs($admin)->put(route('admin.users.update', $admin), [
-            'name' => $admin->name,
+            'first_name' => $admin->first_name,
+            'last_name' => $admin->last_name,
             'email' => $admin->email,
             'role' => User::ROLE_ATTENDEE,
         ])->assertSessionHas('error');
 
         $this->assertSame(User::ROLE_ADMIN, $admin->fresh()->role);
+    }
+
+    public function test_administrators_can_create_and_search_users_by_first_and_last_name(): void
+    {
+        $admin = User::factory()->admin()->create();
+
+        $this->actingAs($admin)->post(route('admin.users.store'), [
+            'first_name' => 'Elena',
+            'last_name' => 'Marquez',
+            'email' => 'elena@example.com',
+            'role' => User::ROLE_ATTENDEE,
+            'password' => 'ValidPass123',
+        ])->assertRedirectToRoute('admin.users.index');
+
+        $user = User::where('email', 'elena@example.com')->sole();
+        $this->assertSame('Elena Marquez', $user->name);
+
+        $this->actingAs($admin)->get(route('admin.users.index', ['q' => 'Elena Marquez']))
+            ->assertOk()
+            ->assertSee('Elena Marquez');
     }
 
     public function test_materials_are_stored_privately_and_executable_files_are_rejected(): void

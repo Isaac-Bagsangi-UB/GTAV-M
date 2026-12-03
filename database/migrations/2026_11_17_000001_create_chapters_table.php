@@ -8,6 +8,10 @@ return new class extends Migration
 {
     public function up(): void
     {
+        if (Schema::hasTable('chapters')) {
+            return;
+        }
+
         Schema::create('chapters', function (Blueprint $table) {
             $table->id();
             $table->string('name');
@@ -19,6 +23,10 @@ return new class extends Migration
 
     public function down(): void
     {
+        if (Schema::hasColumn('chapters', 'manager_id') || Schema::hasColumn('chapters', 'location')) {
+            return;
+        }
+
         Schema::dropIfExists('chapters');
     }
 };

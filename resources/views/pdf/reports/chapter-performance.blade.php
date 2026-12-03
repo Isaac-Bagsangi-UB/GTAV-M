@@ -36,7 +36,7 @@
         <thead>
             <tr>
                 <th>Chapter</th>
-                <th>Region</th>
+                <th>Region acronym</th>
                 <th class="num">Events</th>
                 <th class="num">Capacity</th>
                 <th class="num">Tickets</th>
@@ -49,8 +49,8 @@
         <tbody>
             @foreach ($rows as $row)
                 <tr>
-                    <td><strong>{{ $row['name'] }}</strong> <span class="muted">({{ $row['code'] }})</span></td>
-                    <td>{{ $row['region'] }}</td>
+                    <td><strong>{{ $row['name'] }}</strong></td>
+                    <td>{{ $row['code'] }}</td>
                     <td class="num">{{ $row['events'] }}</td>
                     <td class="num">{{ number_format($row['capacity']) }}</td>
                     <td class="num">{{ number_format($row['tickets']) }}</td>
@@ -81,7 +81,7 @@
         @php
             $chapterEvents = $topLevel->get($row['id'], collect());
         @endphp
-        <h2>{{ $row['name'] }} <small>events and sub-events</small></h2>
+        <h2>{{ $row['name'] }} ({{ $row['code'] }}) <small>events and sub-events</small></h2>
         @if ($chapterEvents->isEmpty())
             <div class="empty">No published events in this chapter yet.</div>
         @else

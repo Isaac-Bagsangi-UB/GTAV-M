@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -36,7 +37,7 @@ class User extends Authenticatable
     public const CHAPTER_ROLES = [self::ROLE_MANAGER, self::ROLE_GATE];
 
     protected $fillable = [
-        'name', 'email', 'password', 'role', 'company', 'job_title', 'phone', 'chapter_id',
+        'first_name', 'last_name', 'email', 'password', 'role', 'company', 'job_title', 'phone', 'chapter_id',
     ];
 
     protected $hidden = ['password', 'remember_token'];
@@ -90,6 +91,30 @@ class User extends Authenticatable
     public function roleLabel(): string
     {
         return self::ROLES[$this->role] ?? ucfirst($this->role);
+    }
+
+    public function getNameAttribute(): string
+    {
+        return trim(($this->first_name ?? '').' '.($this->last_name ?? ''));
+    }
+
+    public function scopeMatchingName(Builder $query, string $term): Builder
+    {
+        $parts = preg_split('/\s+/u', trim($term), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+
+        if ($parts === []) {
+            return $query->whereRaw('1 = 0');
+        }
+
+        return $query->where(function (Builder $nameQuery) use ($parts): void {
+            foreach ($parts as $part) {
+                $like = '%'.str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $part).'%';
+
+                $nameQuery->where(fn (Builder $partQuery) => $partQuery
+                    ->where('first_name', 'like', $like)
+                    ->orWhere('last_name', 'like', $like));
+            }
+        });
     }
 
     /** Name of the route each role lands on after logging in. */

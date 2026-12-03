@@ -24,7 +24,6 @@
         </div>
         <div class="actions">
             <a class="btn" href="{{ route('events.show', $event) }}">Public page</a>
-            <a class="btn" href="{{ route('gate.scanner', ['event' => $event->id]) }}">Open scanner</a>
             <a class="btn btn-dark" href="{{ route('manage.events.edit', $event) }}">Edit</a>
         </div>
     </div>

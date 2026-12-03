@@ -51,7 +51,9 @@ class EventBrowseController extends Controller
         $event->load([
             'chapter',
             'parent',
-            'speakers',
+            'organizer:id,first_name,last_name,company,role',
+            'speakers:id,first_name,last_name,company',
+            'staff:id,first_name,last_name,company,role',
             'children' => fn ($q) => $q->where('status', 'published')->withCount('confirmedRegistrations'),
         ])->loadCount('confirmedRegistrations');
 

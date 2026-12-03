@@ -27,7 +27,7 @@ class ApiEndpointsTest extends TestCase
 
         $this->postJson('/api/v1/auth/token', ['email' => 'jordan@example.com', 'password' => 'password', 'device_name' => 'phone'])
             ->assertCreated()
-            ->assertJsonStructure(['token', 'token_type', 'user' => ['id', 'name', 'email', 'role', 'company', 'chapter_id']])
+            ->assertJsonStructure(['token', 'token_type', 'user' => ['id', 'name', 'first_name', 'last_name', 'email', 'role', 'company', 'chapter_id']])
             ->assertJsonPath('token_type', 'Bearer')
             ->assertJsonMissingPath('user.password');
     }

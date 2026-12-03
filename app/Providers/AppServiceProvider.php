@@ -63,12 +63,21 @@ class AppServiceProvider extends ServiceProvider
          | that area a user may touch (e.g. only their own chapter's events).
          */
 
-        // Global administrators can do everything.
-        Gate::before(fn (User $user) => $user->isAdmin() ? true : null);
+        // Administrators bypass record checks except scanning, which is reserved for gate staff.
+        Gate::before(function (User $user, string $ability): ?bool {
+            if ($ability === 'scan-event') {
+                return null;
+            }
+
+            return $user->isAdmin() ? true : null;
+        });
 
         Gate::define('manage-event', fn (User $user, Event $event) => $user->hasRole(User::ROLE_MANAGER) && $user->chapter_id === $event->chapter_id);
 
-        Gate::define('scan-event', fn (User $user, Event $event) => $user->hasRole(User::ROLE_GATE, User::ROLE_MANAGER) && $user->chapter_id === $event->chapter_id);
+        Gate::define('scan-event', fn (User $user, Event $event) => $user->hasRole(User::ROLE_GATE) && $user->chapter_id === $event->chapter_id);
+
+        Gate::define('view-event-attendance', fn (User $user, Event $event) => $user->hasRole(User::ROLE_GATE, User::ROLE_MANAGER)
+            && $user->chapter_id === $event->chapter_id);
 
         Gate::define('upload-materials', fn (User $user, Event $event) => Gate::forUser($user)->allows('manage-event', $event)
             || ($user->hasRole(User::ROLE_SPEAKER) && $event->speakers()->whereKey($user->id)->exists()));

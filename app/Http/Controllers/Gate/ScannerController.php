@@ -20,7 +20,7 @@ class ScannerController extends Controller
         // Events that are on now or coming up, limited to the staff member's chapter.
         $events = Event::published()
             ->where('ends_at', '>=', now()->subHours(12))
-            ->when(! $user->isAdmin(), fn ($q) => $q->where('chapter_id', $user->chapter_id))
+            ->where('chapter_id', $user->chapter_id)
             ->orderBy('starts_at')
             ->take(50)
             ->get();

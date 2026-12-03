@@ -20,18 +20,23 @@
 
         <div class="field-row">
             <div class="field">
-                <label for="name">Full name</label>
-                <input id="name" name="name" value="{{ old('name', $user->name) }}" required maxlength="120">
-                @error('name') <div class="error">{{ $message }}</div> @enderror
+                <label for="first_name">First name</label>
+                <input id="first_name" name="first_name" value="{{ old('first_name', $user->first_name) }}" required maxlength="120" autocomplete="given-name">
+                @error('first_name') <div class="error">{{ $message }}</div> @enderror
             </div>
+            <div class="field">
+                <label for="last_name">Last name</label>
+                <input id="last_name" name="last_name" value="{{ old('last_name', $user->last_name) }}" required maxlength="120" autocomplete="family-name">
+                @error('last_name') <div class="error">{{ $message }}</div> @enderror
+            </div>
+        </div>
+
+        <div class="field-row">
             <div class="field">
                 <label for="email">Email</label>
                 <input id="email" type="email" name="email" value="{{ old('email', $user->email) }}" required>
                 @error('email') <div class="error">{{ $message }}</div> @enderror
             </div>
-        </div>
-
-        <div class="field-row">
             <div class="field">
                 <label for="role">Role</label>
                 <select id="role" name="role" required>

@@ -17,12 +17,16 @@ use Illuminate\Support\Str;
 use Throwable;
 
 /**
- * Demo data: 4 chapters (including the Philippines), 5 roles, past and upcoming events with sub-events, plus a year
+ * Demo data: 8 regional chapters, 5 roles, past and upcoming events with sub-events, plus a year
  * of factory-generated chapter history (over 2,000 records in total).
  * Every account uses the password "password".
  */
 class DatabaseSeeder extends Seeder
 {
+    private int $organizerId;
+
+    private int $gateStaffId;
+
     /**
      * One freely licensed Wikimedia Commons photo per city: file name and photographer.
      *
@@ -42,19 +46,23 @@ class DatabaseSeeder extends Seeder
     {
         // ---- Chapters and their staff -----------------------------------
         $admin = $this->user('Amara Okafor', 'admin@gtavm.test', User::ROLE_ADMIN, 'Global Trade Association');
+        $this->organizerId = $admin->id;
 
         $sets = [];
         foreach ([
-            ['Asia-Pacific Chapter', 'APAC', 'Asia-Pacific', 'Singapore', 'Marina Bay Convention Centre'],
-            ['Europe Chapter', 'EUR', 'Europe, Middle East & Africa', 'Rotterdam', 'Maas Exhibition Halls'],
-            ['Americas Chapter', 'AMER', 'North & South America', 'Houston', 'Gulf Coast Trade Center'],
-            ['Philippines Chapter', 'PH', 'Philippines', 'Manila', 'SMX Convention Center Manila'],
-        ] as [$name, $code, $region, $city, $venue]) {
+            ['North America', 'NAM', 'North America', 'Houston', 'Gulf Coast Trade Center', 'amer'],
+            ['South America', 'SAM', 'South America', 'Sao Paulo', 'Sao Paulo Expo', 'sam'],
+            ['Europe', 'EUR', 'Europe', 'Rotterdam', 'Maas Exhibition Halls', 'eur'],
+            ['North Asia', 'NAS', 'North Asia', 'Novosibirsk', 'Novosibirsk Expo Center', 'nas'],
+            ['West Asia', 'WAS', 'West Asia', 'Dubai', 'Dubai World Trade Centre', 'was'],
+            ['East Asia', 'EAS', 'East Asia', 'Tokyo', 'Tokyo Big Sight', 'apac'],
+            ['South Asia', 'SAS', 'South Asia', 'Mumbai', 'Jio World Convention Centre', 'sas'],
+            ['South East Asia', 'SEA', 'South East Asia', 'Singapore', 'Marina Bay Convention Centre', 'ph'],
+        ] as [$name, $code, $region, $city, $venue, $accountSlug]) {
             $chapter = Chapter::create(['name' => $name, 'code' => $code, 'region' => $region]);
-            $slug = strtolower($code);
 
-            $this->user("{$code} Chapter Manager", "manager.{$slug}@gtavm.test", User::ROLE_MANAGER, 'Global Trade Association', $chapter->id);
-            $gate = $this->user("{$code} Gate Staff", "gate.{$slug}@gtavm.test", User::ROLE_GATE, 'Venue Operations', $chapter->id);
+            $this->user("{$name} Chapter Manager", "manager.{$accountSlug}@gtavm.test", User::ROLE_MANAGER, 'Global Trade Association', $chapter->id);
+            $gate = $this->user("{$name} Gate Staff", "gate.{$accountSlug}@gtavm.test", User::ROLE_GATE, 'Venue Operations', $chapter->id);
 
             $sets[] = [$chapter, $city, $venue, $gate];
         }
@@ -83,7 +91,8 @@ class DatabaseSeeder extends Seeder
 
         // ---- Events -----------------------------------------------------
         foreach ($sets as [$chapter, $city, $venue, $gate]) {
-            $isApac = $chapter->code === 'APAC';
+            $this->gateStaffId = $gate->id;
+            $isSoutheastAsia = $chapter->code === 'SEA';
 
             // 1. A finished expo: produces check-in history and certificates.
             $pastStart = now()->subDays(40)->setTime(9, 0);
@@ -96,7 +105,7 @@ class DatabaseSeeder extends Seeder
                 'registration_closes_at' => $pastStart->copy()->subDays(2),
                 'capacity' => 40, 'ticket_price' => 180,
             ]);
-            $this->fill($past, $attendees, 22, 0.85, $gate, $isApac ? $demoAttendee : null, true, 2);
+            $this->fill($past, $attendees, 22, 0.85, $gate, $isSoutheastAsia ? $demoAttendee : null, true, 2);
             $past->speakers()->attach($speakers[0]->id, ['topic' => 'Opening keynote: resilient supply chains']);
 
             // 2. An upcoming expo with registration open, plus two workshops inside it.
@@ -110,7 +119,7 @@ class DatabaseSeeder extends Seeder
                 'registration_closes_at' => $expoStart->copy()->subDays(1),
                 'capacity' => 60, 'ticket_price' => 220,
             ]);
-            $this->fill($expo, $attendees, 18, 0, null, $isApac ? $demoAttendee : null, true, 3);
+            $this->fill($expo, $attendees, 18, 0, null, $isSoutheastAsia ? $demoAttendee : null, true, 3);
 
             $workshopA = $this->event($chapter, [
                 'parent_id' => $expo->id,
@@ -161,7 +170,7 @@ class DatabaseSeeder extends Seeder
                 'registration_closes_at' => now()->addHours(9),
                 'capacity' => 30, 'ticket_price' => 0,
             ]);
-            $this->fill($today, $attendees, 14, 0.3, $gate, $isApac ? $demoAttendee : null, false);
+            $this->fill($today, $attendees, 14, 0.3, $gate, $isSoutheastAsia ? $demoAttendee : null, false);
 
             // A sample private file attendees can download once registered.
             $path = "materials/{$expo->id}/exhibitor-guide.txt";
@@ -176,21 +185,40 @@ class DatabaseSeeder extends Seeder
             ]);
         }
 
-        [$philippines, , , $philippinesGate] = $sets[3];
-        $this->philippineRegions($philippines, $philippinesGate, $attendees, $speakers);
+        $southeastAsiaSet = collect($sets)->first(fn (array $set) => $set[0]->code === 'SEA');
+        [$southeastAsia, , , $southeastAsiaGate] = $southeastAsiaSet;
+        $this->gateStaffId = $southeastAsiaGate->id;
+        $this->philippineRegions($southeastAsia, $southeastAsiaGate, $attendees, $speakers);
 
         $this->pastYear($sets, $speakers);
+        $defaultSpeaker = $speakers->first();
+        Event::whereDoesntHave('speakers')->orderBy('id')->get()->each(
+            fn (Event $event) => $event->speakers()->attach($defaultSpeaker->id, ['topic' => 'Featured speaker'])
+        );
         $this->coverPhotos();
     }
 
     /**
-     * Events of the Philippines Chapter outside Metro Manila: Cebu, Davao and Baguio.
+     * Events across South East Asia, including Philippines regional events in Manila, Cebu, Davao and Baguio.
      *
      * @param  Collection<int, User>  $attendees
      * @param  Collection<int, User>  $speakers
      */
     private function philippineRegions(Chapter $chapter, User $gate, Collection $attendees, Collection $speakers): void
     {
+        $manilaStart = now()->addDays(25)->setTime(9, 0);
+        $manila = $this->event($chapter, [
+            'title' => 'Manila Trade and Logistics Forum',
+            'type' => 'summit',
+            'venue' => 'SMX Convention Center Manila', 'city' => 'Manila',
+            'starts_at' => $manilaStart, 'ends_at' => $manilaStart->copy()->setTime(17, 0),
+            'registration_opens_at' => now()->subDays(8),
+            'registration_closes_at' => $manilaStart->copy()->subDays(2),
+            'capacity' => 100, 'ticket_price' => 120,
+        ]);
+        $this->fill($manila, $attendees, 18, 0, null, null, true, 1);
+        $manila->speakers()->attach($speakers[0]->id, ['topic' => 'Building resilient trade routes through Manila']);
+
         $cebuStart = now()->addDays(40)->setTime(9, 0);
         $cebu = $this->event($chapter, [
             'title' => 'Cebu Maritime & Ports Summit',
@@ -305,6 +333,8 @@ class DatabaseSeeder extends Seeder
         ];
 
         foreach ($sets as [$chapter, $city, $venue, $gate]) {
+            $this->gateStaffId = $gate->id;
+
             foreach ($calendar as $i => [$monthsAgo, $title, $type, $days, $capacity, $price, $topic]) {
                 $event = Event::factory()
                     ->for($chapter)
@@ -312,6 +342,7 @@ class DatabaseSeeder extends Seeder
                     ->create([
                         'title' => sprintf($title, $city),
                         'type' => $type,
+                        'created_by' => $this->organizerId,
                         'venue' => $venue,
                         'city' => $city,
                         'capacity' => $capacity,
@@ -319,6 +350,9 @@ class DatabaseSeeder extends Seeder
                         'description' => 'Hosted by the '.$chapter->name.'. Practitioners share what is working now, with time to meet suppliers and peers.',
                     ]);
                 $event->speakers()->attach($speakers[$i % $speakers->count()]->id, ['topic' => $topic]);
+                $event->staff()->syncWithoutDetaching([
+                    $gate->id => ['assigned_by' => $this->organizerId],
+                ]);
 
                 $this->ticketsFor($event, $crowd, $gate);
             }
@@ -367,8 +401,12 @@ class DatabaseSeeder extends Seeder
 
     private function user(string $name, string $email, string $role, ?string $company = null, ?int $chapterId = null): User
     {
+        $nameParts = preg_split('/\s+/u', trim($name), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+        $lastName = count($nameParts) > 1 ? array_pop($nameParts) : null;
+
         return User::create([
-            'name' => $name,
+            'first_name' => implode(' ', $nameParts) ?: $name,
+            'last_name' => $lastName,
             'email' => $email,
             'password' => 'password', // hashed by the model cast
             'role' => $role,
@@ -379,11 +417,18 @@ class DatabaseSeeder extends Seeder
 
     private function event(Chapter $chapter, array $attributes): Event
     {
-        return Event::create($attributes + [
+        $event = Event::create($attributes + [
             'chapter_id' => $chapter->id,
+            'created_by' => $this->organizerId,
             'status' => 'published',
             'description' => 'Hosted by the '.$chapter->name.'. Meet exhibitors, hear from practitioners and take part in hands-on sessions built for corporate trade teams.',
         ]);
+
+        $event->staff()->syncWithoutDetaching([
+            $this->gateStaffId => ['assigned_by' => $this->organizerId],
+        ]);
+
+        return $event;
     }
 
     /**

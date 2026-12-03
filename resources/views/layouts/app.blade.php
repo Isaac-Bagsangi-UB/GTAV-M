@@ -77,7 +77,7 @@
                     $links[] = ['Users', 'admin.users.index', 'admin.users.*'];
                     $links[] = ['Audit log', 'admin.audit-log', 'admin.audit-log'];
                 }
-                if ($me && $me->hasRole('gate_staff', 'chapter_manager', 'admin')) {
+                if ($me && $me->hasRole('gate_staff')) {
                     $links[] = ['Scanner', 'gate.scanner', 'gate.*'];
                 }
                 if ($me && $me->hasRole('speaker')) {

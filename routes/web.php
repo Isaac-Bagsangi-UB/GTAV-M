@@ -76,8 +76,8 @@ Route::middleware('auth')->group(function () {
         Route::get('/speaker/sessions/{event}/certificate', [SessionController::class, 'certificate'])->name('speaker.certificate');
     });
 
-    // Venue Gate Staff (managers and administrators can also work a gate)
-    Route::middleware('role:gate_staff,chapter_manager,admin')->group(function () {
+    // Venue Gate Staff only, as defined in the user characteristics.
+    Route::middleware('role:gate_staff')->group(function () {
         Route::get('/gate', [ScannerController::class, 'index'])->name('gate.scanner');
         Route::get('/gate/search', [ScannerController::class, 'search'])->middleware('throttle:gate')->name('gate.search');
         Route::post('/gate/scan', [ScannerController::class, 'scan'])->middleware('throttle:gate')->name('gate.scan');

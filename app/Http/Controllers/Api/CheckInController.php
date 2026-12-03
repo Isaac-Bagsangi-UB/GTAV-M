@@ -47,7 +47,7 @@ class CheckInController extends Controller
     /** GET /api/v1/events/{event}/attendance : live headcount. */
     public function attendance(Event $event, CheckInService $service): JsonResponse
     {
-        Gate::authorize('scan-event', $event);
+        Gate::authorize('view-event-attendance', $event);
 
         return response()->json(['data' => $service->attendance($event)]);
     }

@@ -24,9 +24,12 @@ class UserController extends Controller
             )
             ->when($request->filled('q'), function ($q) use ($request) {
                 $term = '%'.$request->input('q').'%';
-                $q->where(fn ($w) => $w->where('name', 'like', $term)->orWhere('email', 'like', $term)->orWhere('company', 'like', $term));
+                $q->where(fn ($w) => $w->matchingName($request->string('q')->toString())
+                    ->orWhere('email', 'like', $term)
+                    ->orWhere('company', 'like', $term));
             })
-            ->orderBy('name')
+            ->orderBy('first_name')
+            ->orderBy('last_name')
             ->paginate(20)
             ->withQueryString();
 
@@ -90,7 +93,8 @@ class UserController extends Controller
     private function validated(Request $request, ?User $user = null): array
     {
         $data = $request->validate([
-            'name' => ['required', 'string', 'max:120'],
+            'first_name' => ['required', 'string', 'max:120'],
+            'last_name' => ['required', 'string', 'max:120'],
             'email' => ['required', 'email', 'max:255', Rule::unique('users', 'email')->ignore($user?->id)],
             'role' => ['required', Rule::in(array_keys(User::ROLES))],
             'chapter_id' => [

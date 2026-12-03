@@ -147,7 +147,7 @@ class CheckInService
             ->with('user')
             ->where(fn ($q) => $q
                 ->where('reference_code', 'like', $like)
-                ->orWhereHas('user', fn ($u) => $u->where('name', 'like', $like)->orWhere('company', 'like', $like)))
+                ->orWhereHas('user', fn ($u) => $u->matchingName($term)->orWhere('company', 'like', $like)))
             ->limit($limit)
             ->get()
             ->map(fn (Registration $r) => [

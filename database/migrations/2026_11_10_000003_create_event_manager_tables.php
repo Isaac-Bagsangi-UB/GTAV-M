@@ -32,6 +32,15 @@ return new class extends Migration
             $table->timestamps();
         });
 
+        Schema::create('event_staff', function (Blueprint $table) {
+            $table->id();
+            $table->foreignId('event_id')->constrained()->cascadeOnDelete();
+            $table->foreignId('user_id')->constrained()->cascadeOnDelete();
+            $table->foreignId('assigned_by')->constrained('users')->cascadeOnDelete();
+            $table->timestamps();
+            $table->unique(['event_id', 'user_id']);
+        });
+
         Schema::create('registrations', function (Blueprint $table) {
             $table->id();
             $table->foreignId('event_id')->constrained()->cascadeOnDelete();
@@ -55,6 +64,7 @@ return new class extends Migration
     {
         Schema::dropIfExists('attendances');
         Schema::dropIfExists('registrations');
+        Schema::dropIfExists('event_staff');
         Schema::dropIfExists('events');
         Schema::dropIfExists('chapters');
     }

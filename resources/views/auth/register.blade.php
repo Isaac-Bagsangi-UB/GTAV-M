@@ -22,16 +22,20 @@
             </div>
             <div class="field-row">
                 <div class="field">
-                    <label for="name">Full name</label>
-                    <input id="name" name="name" value="{{ old('name') }}" required autocomplete="name">
-                    <div class="hint">Printed on your pass and certificate.</div>
-                    @error('name') <div class="error">{{ $message }}</div> @enderror
+                    <label for="first_name">First name</label>
+                    <input id="first_name" name="first_name" value="{{ old('first_name') }}" required maxlength="120" autocomplete="given-name">
+                    @error('first_name') <div class="error">{{ $message }}</div> @enderror
                 </div>
                 <div class="field">
-                    <label for="email">Work email</label>
-                    <input id="email" type="email" name="email" value="{{ old('email') }}" required autocomplete="email">
-                    @error('email') <div class="error">{{ $message }}</div> @enderror
+                    <label for="last_name">Last name</label>
+                    <input id="last_name" name="last_name" value="{{ old('last_name') }}" required maxlength="120" autocomplete="family-name">
+                    @error('last_name') <div class="error">{{ $message }}</div> @enderror
                 </div>
+            </div>
+            <div class="field">
+                <label for="email">Work email</label>
+                <input id="email" type="email" name="email" value="{{ old('email') }}" required autocomplete="email">
+                @error('email') <div class="error">{{ $message }}</div> @enderror
             </div>
             <div class="field-row">
                 <div class="field">
@@ -62,7 +66,14 @@
                     <input id="password_confirmation" type="password" name="password_confirmation" required autocomplete="new-password">
                 </div>
             </div>
-            <p class="muted small">By creating an account you agree to the <a href="{{ route('terms') }}">Terms &amp; Conditions</a> and the <a href="{{ route('privacy') }}">Privacy Policy</a>.</p>
+            <div class="field">
+                <label class="check" for="terms">
+                    <input id="terms" type="checkbox" name="terms" value="1" @checked(old('terms')) required>
+                    I agree to the Terms &amp; Conditions and the Privacy Policy.
+                </label>
+                <div class="hint"><a href="{{ route('terms') }}">Read the Terms &amp; Conditions</a> · <a href="{{ route('privacy') }}">Read the Privacy Policy</a></div>
+                @error('terms') <div class="error">{{ $message }}</div> @enderror
+            </div>
             <button class="btn btn-primary" type="submit">Create account</button>
         </form>
 

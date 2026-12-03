@@ -33,12 +33,15 @@ Route::prefix('v1')->group(function () {
             Route::delete('registrations/{registration}', [RegistrationController::class, 'destroy']);
         });
 
-        // Gate scanners
-        Route::middleware('role:gate_staff,chapter_manager,admin')->group(function () {
+        // Only gate staff may scan passes or manually search ticket holders.
+        Route::middleware('role:gate_staff')->group(function () {
             Route::post('checkins/scan', [CheckInController::class, 'scan'])->middleware('throttle:gate');
-            Route::get('events/{event}/attendance', [CheckInController::class, 'attendance']);
             Route::get('events/{event}/attendees', [CheckInController::class, 'attendees'])->middleware('throttle:gate');
         });
+
+        // Gate staff and chapter managers can view their chapter's live attendance; admins can view all.
+        Route::middleware('role:gate_staff,chapter_manager,admin')
+            ->get('events/{event}/attendance', [CheckInController::class, 'attendance']);
 
         // Managers and administrators
         Route::middleware('role:admin,chapter_manager')->group(function () {

@@ -201,11 +201,13 @@ class EventManagerAccessTest extends TestCase
     public function test_public_registration_cannot_create_gate_staff_accounts(): void
     {
         $response = $this->post(route('register'), [
-            'name' => 'Unmanaged Staff',
+            'first_name' => 'Unmanaged',
+            'last_name' => 'Staff',
             'email' => 'unmanaged-staff@example.com',
             'password' => 'password',
             'password_confirmation' => 'password',
             'role' => 'gate_staff',
+            'terms' => '1',
         ]);
 
         $response->assertSessionHasErrors('role');

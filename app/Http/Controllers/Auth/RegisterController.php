@@ -27,15 +27,17 @@ class RegisterController extends Controller
     {
         $data = $request->validate([
             'role' => ['required', Rule::in([User::ROLE_ATTENDEE, User::ROLE_SPEAKER])],
-            'name' => ['required', 'string', 'max:120'],
+            'first_name' => ['required', 'string', 'max:120'],
+            'last_name' => ['required', 'string', 'max:120'],
             'email' => ['required', 'email', 'max:255', 'unique:users,email'],
             'company' => ['required', 'string', 'max:160'],
             'job_title' => ['nullable', 'string', 'max:120'],
             'phone' => ['nullable', 'string', 'max:40'],
             'password' => ['required', 'confirmed', Password::defaults()],
+            'terms' => ['accepted'],
         ]);
 
-        $user = User::create($data);
+        $user = User::create(collect($data)->except('terms')->all());
 
         Auth::login($user);
         $request->session()->regenerate();

@@ -50,6 +50,7 @@ class EventController extends Controller
         $data = $this->validated($request);
         $cover = $this->validatedCover($request);
 
+        $data['created_by'] = $request->user()->id;
         $event = Event::create($data);
         $this->applyCover($event, $request, $cover);
         AuditLog::record('event.created', 'Created event "'.$event->title.'"');
@@ -75,7 +76,8 @@ class EventController extends Controller
             'materials' => $event->materials()->with('uploader')->get(),
             'speakerOptions' => User::where('role', User::ROLE_SPEAKER)
                 ->whereNotIn('id', $event->speakers->pluck('id'))
-                ->orderBy('name')
+                ->orderBy('first_name')
+                ->orderBy('last_name')
                 ->get(),
         ]);
     }

@@ -8,9 +8,14 @@ return new class extends Migration
 {
     public function up(): void
     {
+        if (Schema::hasTable('events')) {
+            return;
+        }
+
         Schema::create('events', function (Blueprint $table) {
             $table->id();
             $table->foreignId('chapter_id')->constrained()->cascadeOnDelete();
+            $table->foreignId('created_by')->nullable()->constrained('users')->nullOnDelete();
             // Sub-events (e.g. a workshop inside an expo) point at their parent event.
             $table->foreignId('parent_id')->nullable()->constrained('events')->cascadeOnDelete();
             $table->string('title');
@@ -35,6 +40,10 @@ return new class extends Migration
 
     public function down(): void
     {
+        if (Schema::hasColumn('events', 'name') || Schema::hasColumn('events', 'registration_cutoff')) {
+            return;
+        }
+
         Schema::dropIfExists('events');
     }
 };
