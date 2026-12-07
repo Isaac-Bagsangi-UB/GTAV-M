@@ -12,15 +12,25 @@
         <a class="btn btn-primary" href="{{ route('admin.users.create') }}">New account</a>
     </div>
 
-    <form class="filters" method="GET" action="{{ route('admin.users.index') }}">
-        <input type="search" name="q" value="{{ request('q') }}" placeholder="Search name, email or company" aria-label="Search users">
-        <select name="role" aria-label="Role">
-            <option value="">All roles</option>
-            @foreach (\App\Models\User::ROLES as $value => $label)
-                <option value="{{ $value }}" @selected(request('role') === $value)>{{ $label }}</option>
-            @endforeach
-        </select>
-        <button class="btn btn-dark" type="submit">Filter</button>
+    <form class="toolbar" method="GET" data-clean-query action="{{ route('admin.users.index') }}" aria-label="Search and filter users">
+        <div class="toolbar-search">
+            @include('partials.icon', ['name' => 'search'])
+            <input type="search" name="q" value="{{ request('q') }}" placeholder="Search name, email or company" aria-label="Search users">
+        </div>
+        @component('partials.filter-more', ['active' => count(array_filter(request()->only(['role']))), 'inline' => true])
+            <select name="role" aria-label="Role">
+                <option value="">All roles</option>
+                @foreach (\App\Models\User::ROLES as $value => $label)
+                    <option value="{{ $value }}" @selected(request('role') === $value)>{{ $label }}</option>
+                @endforeach
+            </select>
+            <div class="toolbar-actions">
+                <button class="btn btn-dark btn-sm" type="submit">Filter</button>
+                @if (request()->hasAny(['q', 'role']))
+                    <a href="{{ route('admin.users.index') }}">Clear</a>
+                @endif
+            </div>
+        @endcomponent
     </form>
 
     <div class="table-wrap">

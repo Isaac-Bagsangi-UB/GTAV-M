@@ -1,7 +1,7 @@
 {{--
     Event cover: the venue photo when one was uploaded, otherwise a drawn cover in the brand colours
     (gold line art of the event type with the city name engraved behind it).
-    Expects: $event. Optional: $variant ('card' or 'hero'), $eager (true for the first image on a page).
+    Expects: $event. Optional: $variant ('card', 'thumb', 'feature' or 'hero'), $eager (true for the first image on a page).
 --}}
 @php
     $variant ??= 'card';
