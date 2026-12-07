@@ -28,6 +28,7 @@ class CoverPhotoSeeder extends Seeder
         'Rotterdam' => ['Rotterdam-Skyline (cropped).jpg', 'acediscovery'],
         'Houston' => ['George R. Brown Convention Center - Houston, Texas - DSC01321.JPG', 'Daderot'],
         'Sao Paulo' => ['São Paulo Expo após a inauguração - 2016.jpg', 'GL Events Exhibitions Ltda., PANROTAS Editora'],
+        'Novosibirsk' => ['Expocentre Novosibirsk.jpg', 'Татьяна Чесных'],
         'Dubai' => ['Dubai World Trade Centre and skyline.jpg', 'Hawkeye7'],
         'Tokyo' => ['Tokyo Big Sight exterior 2024-02-12.jpg', 'Masahiko OHKUBO'],
         'Mumbai' => ['Jio world convention centre.jpg', 'Adeenshahir'],

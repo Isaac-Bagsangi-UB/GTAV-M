@@ -81,7 +81,7 @@ Open http://127.0.0.1:8000. No `npm` build is needed: the interface uses the pla
 > takes 20 to 40 seconds.
 >
 > **Venue photos:** one free-licensed Wikimedia Commons photo per city ships with the project in
-> `database/seeders/covers`, so seeding adds them with no internet. If your database was seeded before the
+> `database/seeders/covers` (all eight chapter cities and the Philippine events), so seeding adds them with no internet. If your database was seeded before the
 > photos were added, run `php artisan db:seed --class=CoverPhotoSeeder` to add them; covers a manager uploaded
 > are kept. The photographer is credited under each photo on the event page.
 
