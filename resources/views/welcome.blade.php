@@ -45,7 +45,7 @@
             <div class="eyebrow">Coming up</div>
             <h2>Next events</h2>
         </div>
-        <a class="link-icon" href="{{ route('events.index') }}">See all events@include('partials.icon', ['name' => 'arrow'])</a>
+        <a class="link-icon" href="{{ route('events.index') }}">See all events @include('partials.icon', ['name' => 'arrow'])</a>
     </div>
 
     @if ($events->isEmpty())

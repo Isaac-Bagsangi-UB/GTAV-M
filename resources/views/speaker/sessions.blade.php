@@ -23,10 +23,11 @@
 
         return route('speaker.sessions', array_filter($query, fn ($value) => $value !== null && $value !== ''));
     };
+    // The tiles count what the filters leave, so they always agree with the cards below.
     $tiles = [
-        'all' => ['Total sessions', $totals['all'], 'chart'],
-        'upcoming' => ['Upcoming', $totals['upcoming'], 'calendar'],
-        'past' => ['Past', $totals['past'], 'clock'],
+        'all' => ['Total sessions', $counts['all'], 'chart'],
+        'upcoming' => ['Upcoming', $counts['upcoming'], 'calendar'],
+        'past' => ['Past', $counts['past'], 'clock'],
     ];
 @endphp
 
@@ -60,35 +61,50 @@
                 <a @class(['ss-stat', 'is-active' => $filters['show'] === $key]) href="{{ $link(['show' => $key]) }}" @if ($filters['show'] === $key) aria-current="true" @endif>
                     <span class="ss-stat-icon">@include('partials.icon', ['name' => $icon])</span>
                     <strong>{{ $value }}</strong>
-                    <span>{{ $label }}</span>
+                    <span class="ss-stat-label">{{ $label }}</span>
+                    <span class="ss-stat-detail">{{ $details[$key] }}</span>
                 </a>
             @endforeach
         </nav>
     </div>
 
-    {{-- Section head: what is shown, the type pills and the search box. --}}
+    {{-- Section head, then one filter bar: search, type and region dropdowns (each applies as soon as it changes). --}}
     <div class="ss-head">
         <h2>@include('partials.icon', ['name' => 'calendar']){{ $headings[$filters['show']] }}
             <small>{{ $counts[$filters['show']] }}{{ $narrowed ? ' matching' : '' }}</small></h2>
-        <div class="ss-pills" role="group" aria-label="Event type">
-            <a @class(['ss-pill', 'is-active' => ! $filters['type']]) href="{{ $link(['type' => null]) }}">All</a>
-            @foreach ($types as $value => $label)
-                <a @class(['ss-pill', 'is-active' => $filters['type'] === $value]) href="{{ $link(['type' => $value]) }}">{{ Str::after($label, ' ') }}</a>
-            @endforeach
-        </div>
-        <form class="ss-search" method="GET" action="{{ route('speaker.sessions') }}" role="search" data-clean-query>
-            @foreach (['show' => $filters['show'] === 'upcoming' ? null : $filters['show'], 'type' => $filters['type'], 'region' => $filters['region']] as $name => $value)
-                @if ($value)
-                    <input type="hidden" name="{{ $name }}" value="{{ $value }}">
-                @endif
-            @endforeach
-            @include('partials.icon', ['name' => 'search'])
-            <input type="search" name="q" value="{{ $filters['q'] }}" placeholder="Search event, city or topic" aria-label="Search my sessions">
-            @if ($filters['q'] !== '')
-                <a class="ss-search-clear" href="{{ $link(['q' => null]) }}" aria-label="Clear search">@include('partials.icon', ['name' => 'close'])</a>
-            @endif
-        </form>
     </div>
+    <form class="ss-filters" method="GET" action="{{ route('speaker.sessions') }}" role="search" aria-label="Filter my sessions" data-clean-query>
+        @if ($filters['show'] !== 'upcoming')
+            <input type="hidden" name="show" value="{{ $filters['show'] }}">
+        @endif
+        <label class="ss-filter-search">
+            @include('partials.icon', ['name' => 'search'])
+            <span class="sr-only">Search my sessions</span>
+            <input type="search" name="q" value="{{ $filters['q'] }}" placeholder="Search event, city or topic">
+        </label>
+        <label class="ss-filter-select">
+            <span class="ss-filter-label">@include('partials.icon', ['name' => 'filter'])Type</span>
+            <select name="type" data-autosubmit>
+                <option value="">All types</option>
+                @foreach ($types as $value => $label)
+                    <option value="{{ $value }}" @selected($filters['type'] === $value)>{{ $label }}</option>
+                @endforeach
+            </select>
+        </label>
+        <label class="ss-filter-select">
+            <span class="ss-filter-label">@include('partials.icon', ['name' => 'globe'])Region</span>
+            <select name="region" data-autosubmit>
+                <option value="">All regions</option>
+                @foreach ($regions as $code => $name)
+                    <option value="{{ $code }}" @selected($filters['region'] === $code)>{{ $name }}</option>
+                @endforeach
+            </select>
+        </label>
+        <button class="btn btn-sm btn-primary ss-filter-go" type="submit">Search</button>
+        @if ($narrowed)
+            <a class="ss-filter-clear" href="{{ $link(['type' => null, 'region' => null, 'q' => null]) }}">@include('partials.icon', ['name' => 'close'])Clear filters</a>
+        @endif
+    </form>
 
     {{-- The next session, as a wide banner. --}}
     @if ($featured)
@@ -120,16 +136,6 @@
 
     <div class="ss-body">
         <div class="ss-main">
-            <div class="ss-head ss-head-sub">
-                <h2>@include('partials.icon', ['name' => 'globe'])By region</h2>
-                <div class="ss-pills ss-pills-sm" role="group" aria-label="Region">
-                    <a @class(['ss-pill', 'is-active' => ! $filters['region']]) href="{{ $link(['region' => null]) }}">@include('partials.icon', ['name' => 'globe'])All regions</a>
-                    @foreach ($regions as $code => $name)
-                        <a @class(['ss-pill', 'is-active' => $filters['region'] === $code]) href="{{ $link(['region' => $code]) }}">{{ $name }}</a>
-                    @endforeach
-                </div>
-            </div>
-
             @foreach ($groups as $key => $sessions)
                 @if ($filters['show'] === 'all' && $sessions->isEmpty())
                     @continue

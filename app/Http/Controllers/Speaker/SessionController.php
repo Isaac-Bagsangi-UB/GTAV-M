@@ -6,6 +6,8 @@ use App\Http\Controllers\Controller;
 use App\Models\Event;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Str;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -71,17 +73,38 @@ class SessionController extends Controller
                 'past' => $groups['past']->count(),
                 'all' => $sessions->count(),
             ],
-            'totals' => [
-                'all' => $all->count(),
-                'upcoming' => $all->filter(fn (Event $e) => $e->ends_at->isFuture())->count(),
-                'past' => $all->filter(fn (Event $e) => $e->ends_at->isPast())->count(),
-            ],
+            'details' => $this->tileDetails($sessions),
             'schedule' => $all->filter(fn (Event $e) => $e->ends_at->isFuture())->take(5)->values(),
             'next' => $all->first(fn (Event $e) => $e->ends_at->isFuture()),
             'types' => $types,
             'regions' => $regions,
             'filters' => ['show' => $show, 'type' => $type, 'region' => $region, 'q' => $search],
         ]);
+    }
+
+    /**
+     * One short, true line under each count tile, worked out from the sessions the filters leave.
+     *
+     * @param  Collection<int, Event>  $sessions
+     * @return array{all: string, upcoming: string, past: string}
+     */
+    private function tileDetails(Collection $sessions): array
+    {
+        $upcoming = $sessions->filter(fn (Event $e) => $e->ends_at->isFuture());
+        $live = $upcoming->filter(fn (Event $e) => $e->starts_at->isPast())->count();
+        $next = $upcoming->first(fn (Event $e) => $e->starts_at->isFuture());
+        $past = $sessions->filter(fn (Event $e) => $e->ends_at->isPast());
+        $regions = $sessions->pluck('chapter_id')->unique()->count();
+
+        return [
+            'all' => $sessions->isEmpty() ? 'None yet' : 'Across '.$regions.' '.Str::plural('region', $regions),
+            'upcoming' => match (true) {
+                $live > 0 => $live.' happening now',
+                $next !== null => 'Next on '.$next->starts_at->format('M j'),
+                default => 'Nothing scheduled',
+            },
+            'past' => $past->isEmpty() ? 'No certificates yet' : $past->count().' '.Str::plural('certificate', $past->count()).' ready',
+        ];
     }
 
     /** PDF certificate for a speaker, available once their session is over. */

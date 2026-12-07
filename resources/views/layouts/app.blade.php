@@ -35,8 +35,12 @@
     {{-- Fonts are self-hosted: no third-party request, and the two main faces start loading at once. --}}
     <link rel="preload" href="{{ asset('fonts/inter-latin.woff') }}" as="font" type="font/woff" crossorigin>
     <link rel="preload" href="{{ asset('fonts/cormorant-garamond-latin.woff') }}" as="font" type="font/woff" crossorigin>
-    <link rel="stylesheet" href="{{ asset('css/app.css') }}?v=58">
-    <script src="{{ asset('js/app.js') }}?v=20" defer></script>
+    <link rel="stylesheet" href="{{ asset('css/app.css') }}?v=61">
+    <script src="{{ asset('js/app.js') }}?v=21" defer></script>
+    @auth
+        {{-- Applies the folded sidebar before the first paint, so it does not open and then snap shut. --}}
+        <script nonce="{{ Vite::cspNonce() }}">try { if (localStorage.getItem('gtavm.sidebar') === 'collapsed') document.documentElement.classList.add('sidebar-collapsed'); } catch (e) {}</script>
+    @endauth
     @stack('head')
 </head>
 <body @class(['has-sidebar' => auth()->check()])>
@@ -106,7 +110,7 @@
                             @php
                                 $isCurrent = request()->routeIs($pattern);
                             @endphp
-                            <a href="{{ route($routeName) }}" @class(['sidebar-link', 'active' => $isCurrent]) @if ($isCurrent) aria-current="page" @endif>
+                            <a href="{{ route($routeName) }}" @class(['sidebar-link', 'active' => $isCurrent]) data-tip="{{ $label }}" @if ($isCurrent) aria-current="page" @endif>
                                 @include('partials.icon', ['name' => $icon])<span>{{ $label }}</span>
                             </a>
                         @endforeach
@@ -119,6 +123,11 @@
                 <p>Questions about an event, a pass or a certificate? The events team replies within one working day.</p>
                 <a class="btn btn-sm" href="{{ route('contact') }}">Contact us @include('partials.icon', ['name' => 'arrow'])</a>
             </div>
+            <a class="sidebar-link sidebar-help-mini" href="{{ route('contact') }}" data-tip="Contact us">@include('partials.icon', ['name' => 'help'])<span>Contact us</span></a>
+            {{-- Folds the sidebar down to its icons (wide screens only); the choice is remembered on this device. --}}
+            <button class="sidebar-link sidebar-collapse" type="button" data-sidebar-collapse aria-controls="nav-links" aria-expanded="true" data-tip="Expand menu">
+                @include('partials.icon', ['name' => 'prev'])<span>Collapse menu</span>
+            </button>
         </aside>
         <button class="sidebar-scrim" type="button" data-nav-scrim tabindex="-1" aria-hidden="true"></button>
     @endauth

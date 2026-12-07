@@ -9,9 +9,9 @@
         <span>Page {{ $paginator->currentPage() }} of {{ $paginator->lastPage() }}</span>
 
         @if ($paginator->hasMorePages())
-            <a href="{{ $paginator->nextPageUrl() }}" rel="next">Next@include('partials.icon', ['name' => 'next'])</a>
+            <a href="{{ $paginator->nextPageUrl() }}" rel="next">Next @include('partials.icon', ['name' => 'next'])</a>
         @else
-            <span class="disabled">Next@include('partials.icon', ['name' => 'next'])</span>
+            <span class="disabled">Next @include('partials.icon', ['name' => 'next'])</span>
         @endif
     </nav>
 @endif

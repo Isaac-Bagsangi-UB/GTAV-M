@@ -9,8 +9,9 @@
             <div class="eyebrow">Administration</div>
             <h1>Event participation matrix</h1>
         </div>
-        <form method="GET" action="{{ route('admin.matrix') }}" class="filters" style="margin:0">
-            <select name="chapter" data-autosubmit aria-label="Chapter">
+        <form method="GET" action="{{ route('admin.matrix') }}" class="matrix-chapter">
+            <label class="ss-filter-label" for="matrix-chapter">@include('partials.icon', ['name' => 'globe'])Chapter</label>
+            <select id="matrix-chapter" name="chapter" data-autosubmit>
                 @foreach ($chapters as $option)
                     <option value="{{ $option->id }}" @selected($chapter && $chapter->id === $option->id)>{{ $option->name }}</option>
                 @endforeach
@@ -21,40 +22,32 @@
     @if (! $chapter || $events->isEmpty())
         <div class="empty">This chapter has no published events yet.</div>
     @else
-        <div class="stat-grid">
-            <div class="stat">
-                <div class="stat-label">People</div>
-                <div class="stat-value">{{ number_format($people->total()) }}</div>
-                <div class="stat-note">with at least one ticket in {{ $chapter->code }}</div>
-            </div>
-            <div class="stat accent">
-                <div class="stat-label">Multi-event attendees</div>
-                <div class="stat-value">{{ number_format($multiEventCount) }}</div>
-                <div class="stat-note">registered for two or more events, one record each</div>
-            </div>
-            <div class="stat">
-                <div class="stat-label">Events</div>
-                <div class="stat-value">{{ $events->count() }}</div>
-                <div class="stat-note">including sub-events</div>
-            </div>
+        {{-- One compact bar: the three counts on the left, the key on the right. --}}
+        <div class="matrix-bar">
+            <dl class="matrix-summary">
+                <div><dt>People</dt><dd>{{ number_format($people->total()) }}</dd></div>
+                <div class="is-accent"><dt>Multi-event</dt><dd>{{ number_format($multiEventCount) }}</dd></div>
+                <div><dt>Events</dt><dd>{{ $events->count() }}</dd></div>
+            </dl>
+            <ul class="matrix-legend" aria-label="Key">
+                <li><span class="mark mark-registered">@include('partials.icon', ['name' => 'ticket'])</span>Registered</li>
+                <li><span class="mark mark-attended">@include('partials.icon', ['name' => 'check'])</span>Checked in</li>
+                <li><span class="mark mark-none"></span>Not registered</li>
+            </ul>
         </div>
 
-        <div class="legend">
-            <span><span class="dot dot-registered">R</span> Registered</span>
-            <span><span class="dot dot-attended">&#10003;</span> Checked in at the gate</span>
-            <span>Blank means not registered</span>
-        </div>
-
-        <div class="table-wrap">
+        {{-- Names stay pinned on the left while the event columns scroll sideways. --}}
+        <div class="table-wrap matrix-wrap">
             <table class="table matrix">
                 <thead>
                     <tr>
-                        <th>Attendee</th>
-                        <th class="num">Events</th>
+                        <th scope="col" class="matrix-person">Attendee <span>{{ $chapter->code }} events</span></th>
                         @foreach ($events as $event)
-                            <th class="event-col">
-                                <a href="{{ route('manage.events.show', $event) }}">{{ Str::limit($event->title, 42) }}</a>
-                                <div class="muted">{{ $event->starts_at->format('M j') }}</div>
+                            <th scope="col" class="event-col">
+                                <a href="{{ route('manage.events.show', $event) }}" title="{{ $event->title }} · {{ $event->starts_at->format('M j, Y') }}">
+                                    <span class="event-col-date">{{ $event->starts_at->format('M j') }}</span>
+                                    <span class="event-col-title">{{ $event->title }}</span>
+                                </a>
                             </th>
                         @endforeach
                     </tr>
@@ -62,26 +55,28 @@
                 <tbody>
                     @forelse ($people as $person)
                         <tr>
-                            <td>
-                                <strong>{{ $person->name }}</strong>
-                                <div class="muted small">{{ $person->company }}</div>
-                            </td>
-                            <td class="num">{{ $person->events_in_chapter }}</td>
+                            <th scope="row" class="matrix-person">
+                                <span class="matrix-person-text">
+                                    <strong>{{ $person->name }}</strong>
+                                    <span>{{ $person->company ?: '—' }}</span>
+                                </span>
+                                <span class="matrix-count" title="Registered for {{ $person->events_in_chapter }} {{ Str::plural('event', $person->events_in_chapter) }} in {{ $chapter->code }}">{{ $person->events_in_chapter }}</span>
+                            </th>
                             @foreach ($events as $event)
                                 @php
                                     $cell = $person->registrations->get($event->id);
                                 @endphp
                                 <td class="cell">
                                     @if ($cell && $cell->checked_in_at)
-                                        <span class="dot dot-attended" title="Checked in {{ $cell->checked_in_at->format('M j, g:i A') }}">&#10003;</span>
+                                        <span class="mark mark-attended" title="Checked in {{ $cell->checked_in_at->format('M j, g:i A') }}">@include('partials.icon', ['name' => 'check'])<span class="sr-only">Checked in</span></span>
                                     @elseif ($cell)
-                                        <span class="dot dot-registered" title="Registered, reference {{ $cell->reference_code }}">R</span>
+                                        <span class="mark mark-registered" title="Registered, reference {{ $cell->reference_code }}">@include('partials.icon', ['name' => 'ticket'])<span class="sr-only">Registered</span></span>
                                     @endif
                                 </td>
                             @endforeach
                         </tr>
                     @empty
-                        <tr><td colspan="{{ $events->count() + 2 }}" class="muted">No registrations in this chapter yet.</td></tr>
+                        <tr><td colspan="{{ $events->count() + 1 }}" class="muted">No registrations in this chapter yet.</td></tr>
                     @endforelse
                 </tbody>
             </table>

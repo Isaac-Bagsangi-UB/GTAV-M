@@ -28,7 +28,8 @@ class SpeakerSessionsTest extends TestCase
         $this->actingAs($this->speaker)->get(route('speaker.sessions'))
             ->assertOk()
             ->assertSee('Welcome back, '.explode(' ', $this->speaker->name)[0])
-            ->assertSeeInOrder(['class="ss-stats"', '3', 'Total sessions', '2', 'Upcoming', '1', 'Past'], false)
+            ->assertSeeInOrder(['class="ss-stats"', '3', 'Total sessions', 'Across', '2', 'Upcoming', 'Next on', '1', 'Past', '1 certificate ready'], false)
+            ->assertSeeInOrder(['<form class="ss-filters"', 'name="q"', '<select name="type"', 'All types', '<select name="region"', 'All regions'], false)
             ->assertSeeInOrder(['class="ss-featured"', 'Next up', 'Lisbon Trade Expo', 'Your talk: Cold chain basics'], false)
             ->assertSeeInOrder(['class="session-grid"', 'Oslo Ports Summit', 'Port automation', 'Materials for attendees'], false)
             ->assertSeeInOrder(['class="ss-schedule"', 'My schedule', 'Lisbon Trade Expo', 'Oslo Ports Summit'], false)
@@ -59,6 +60,7 @@ class SpeakerSessionsTest extends TestCase
 
         $this->actingAs($this->speaker)->get(route('speaker.sessions', ['show' => 'all', 'region' => $region]))
             ->assertOk()
+            ->assertSeeInOrder(['1', 'Total sessions', 'Across 1 region'])
             ->assertSee('Port automation')
             ->assertDontSee('Cold chain basics');
 
@@ -66,7 +68,7 @@ class SpeakerSessionsTest extends TestCase
             ->assertOk()
             ->assertSee('Port automation')
             ->assertDontSee('Cold chain basics')
-            ->assertSee('aria-label="Clear search"', false);
+            ->assertSee('Clear filters');
     }
 
     public function test_unknown_filter_values_fall_back_to_upcoming(): void

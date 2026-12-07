@@ -6,6 +6,7 @@ use App\Models\Event;
 use App\Models\Registration;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Tests\TestCase;
 
 class EventBrowseTest extends TestCase
@@ -128,7 +129,7 @@ class EventBrowseTest extends TestCase
             $menu = str($this->get(route('events.index'))->assertOk()->getContent())->between('aria-label="Main"', '</nav>');
 
             $this->assertMatchesRegularExpression(
-                '#<a href="'.preg_quote(route('events.index'), '#').'"\s+class="(sidebar-link )?active"\s+aria-current="page"\s*>.*?Browse events(</span>)?\s*</a>#s',
+                '#<a href="'.preg_quote(route('events.index'), '#').'"\s+class="(sidebar-link )?active"(\s+data-tip="Browse events")?\s+aria-current="page"\s*>.*?Browse events(</span>)?\s*</a>#s',
                 (string) $menu,
                 "The {$role} menu has no current Browse events link."
             );
@@ -225,5 +226,17 @@ class EventBrowseTest extends TestCase
             ->assertOk()
             ->assertViewHas('connections', [])
             ->assertDontSee('You have a pass');
+    }
+
+    public function test_pagination_and_home_links_render_their_icons_not_raw_template_code(): void
+    {
+        $pager = view('partials.pagination', ['paginator' => new LengthAwarePaginator(range(1, 30), 30, 10, 2)])->render();
+
+        $this->assertStringContainsString('rel="next"', $pager);
+        $this->assertStringContainsString('<svg class="icon', $pager);
+        $this->assertStringNotContainsString('@include', $pager);
+
+        Event::factory()->create();
+        $this->get(route('home'))->assertOk()->assertDontSee('@include', false);
     }
 }

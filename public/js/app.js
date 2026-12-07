@@ -130,6 +130,23 @@
         });
     });
 
+    /* ---- Sidebar: folds down to its icons and back; remembered on this device ---- */
+    var collapseButton = document.querySelector('[data-sidebar-collapse]');
+    if (collapseButton) {
+        var root = document.documentElement;
+        var showState = function () {
+            var collapsed = root.classList.contains('sidebar-collapsed');
+            collapseButton.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+            collapseButton.querySelector('span').textContent = collapsed ? 'Expand menu' : 'Collapse menu';
+        };
+        showState();
+        collapseButton.addEventListener('click', function () {
+            root.classList.toggle('sidebar-collapsed');
+            saveSetting('gtavm.sidebar', root.classList.contains('sidebar-collapsed') ? 'collapsed' : 'expanded');
+            showState();
+        });
+    }
+
     /* ---- Filters that apply as soon as a choice is made ---- */
     document.querySelectorAll('[data-autosubmit]').forEach(function (field) {
         field.addEventListener('change', function () {

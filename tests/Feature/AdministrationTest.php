@@ -124,4 +124,21 @@ class AdministrationTest extends TestCase
         $registered = Registration::factory()->for($event)->create();
         $this->actingAs($registered->user)->get(route('materials.download', $material))->assertOk();
     }
+
+    public function test_the_participation_matrix_shows_compact_columns_and_icon_marks(): void
+    {
+        $chapter = Chapter::factory()->create(['code' => 'NAS']);
+        $events = Event::factory()->count(2)->for($chapter)->create();
+        $person = User::factory()->create(['first_name' => 'Nina', 'last_name' => 'Larsen']);
+        Registration::factory()->for($person)->for($events[0])->checkedIn()->create();
+        Registration::factory()->for($person)->for($events[1])->create();
+
+        $this->actingAs(User::factory()->admin()->create())->get(route('admin.matrix', ['chapter' => $chapter->id]))
+            ->assertOk()
+            ->assertSeeInOrder(['class="matrix-summary"', 'Multi-event', 'class="matrix-legend"', 'mark mark-registered', 'mark mark-attended'], false)
+            ->assertSeeInOrder(['class="event-col-date"', 'class="event-col-title"', $events[0]->title], false)
+            ->assertSeeInOrder(['Nina Larsen', 'class="matrix-count"', '2'], false)
+            ->assertSee('<span class="sr-only">Checked in</span>', false)
+            ->assertDontSee('&#10003;', false);
+    }
 }
