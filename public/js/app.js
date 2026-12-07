@@ -138,6 +138,7 @@
             var collapsed = root.classList.contains('sidebar-collapsed');
             collapseButton.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
             collapseButton.querySelector('span').textContent = collapsed ? 'Expand menu' : 'Collapse menu';
+            collapseButton.title = collapsed ? 'Expand menu' : 'Collapse menu';
         };
         showState();
         collapseButton.addEventListener('click', function () {

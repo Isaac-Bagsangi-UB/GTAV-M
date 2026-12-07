@@ -142,4 +142,12 @@ class ProfileTest extends TestCase
             ->assertDontSee('class="sidebar"', false)
             ->assertSeeInOrder(['class="brand"', '<nav class="nav-links" id="nav-links"', 'Browse events', 'Log in', 'Create account', '</header>'], false);
     }
+
+    public function test_the_sidebar_fold_button_sits_beside_the_logo_and_is_applied_before_paint(): void
+    {
+        $this->actingAs(User::factory()->create())->get(route('events.index'))
+            ->assertOk()
+            ->assertSee("localStorage.getItem('gtavm.sidebar')", false)
+            ->assertSeeInOrder(['<div class="sidebar-top">', 'class="sidebar-brand"', 'data-sidebar-collapse', 'Collapse menu', '</div>', 'class="sidebar-nav"'], false);
+    }
 }

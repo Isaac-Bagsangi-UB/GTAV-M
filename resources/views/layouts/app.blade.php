@@ -35,11 +35,12 @@
     {{-- Fonts are self-hosted: no third-party request, and the two main faces start loading at once. --}}
     <link rel="preload" href="{{ asset('fonts/inter-latin.woff') }}" as="font" type="font/woff" crossorigin>
     <link rel="preload" href="{{ asset('fonts/cormorant-garamond-latin.woff') }}" as="font" type="font/woff" crossorigin>
-    <link rel="stylesheet" href="{{ asset('css/app.css') }}?v=61">
-    <script src="{{ asset('js/app.js') }}?v=21" defer></script>
+    <link rel="stylesheet" href="{{ asset('css/app.css') }}?v=68">
+    <script src="{{ asset('js/app.js') }}?v=22" defer></script>
     @auth
         {{-- Applies the folded sidebar before the first paint, so it does not open and then snap shut. --}}
-        <script nonce="{{ Vite::cspNonce() }}">try { if (localStorage.getItem('gtavm.sidebar') === 'collapsed') document.documentElement.classList.add('sidebar-collapsed'); } catch (e) {}</script>
+        {{-- Folded when the person chose it, or by default on screens narrower than 1280 px until they unfold it. --}}
+        <script nonce="{{ Vite::cspNonce() }}">try { var sidebarSetting = localStorage.getItem('gtavm.sidebar'); if (sidebarSetting === 'collapsed' || (sidebarSetting === null && window.innerWidth < 1280)) document.documentElement.classList.add('sidebar-collapsed'); } catch (e) {}</script>
     @endauth
     @stack('head')
 </head>
@@ -95,13 +96,19 @@
     @endphp
 
     @auth
-        {{-- Signed in: the menu is a sidebar on the left (a sliding drawer below 1024 px, opened by the Menu button). --}}
-        <aside class="sidebar" id="nav-links" data-wide="(min-width: 1024px)" aria-label="Main menu">
-            <a class="sidebar-brand" href="{{ route('home') }}">
-                <img src="{{ asset('images/logo-nav-1x.webp') }}"
-                     srcset="{{ asset('images/logo-nav-1x.webp') }} 1x, {{ asset('images/logo-nav.webp') }} 2x"
-                     width="150" height="68" alt="GTAV-M home">
-            </a>
+        {{-- Signed in: the menu is a sidebar on the left (an icon rail that unfolds from 768 px; a sliding drawer on phones, opened by the Menu button). --}}
+        <aside class="sidebar" id="nav-links" data-wide="(min-width: 768px)" aria-label="Main menu">
+            <div class="sidebar-top">
+                <a class="sidebar-brand" href="{{ route('home') }}">
+                    <img src="{{ asset('images/logo-nav-1x.webp') }}"
+                         srcset="{{ asset('images/logo-nav-1x.webp') }} 1x, {{ asset('images/logo-nav.webp') }} 2x"
+                         width="150" height="68" alt="GTAV-M home">
+                </a>
+                {{-- Folds the sidebar down to its icons and back (tablets and up); the choice is remembered on this device. --}}
+                <button class="sidebar-collapse" type="button" data-sidebar-collapse aria-controls="nav-links" aria-expanded="true">
+                    @include('partials.icon', ['name' => 'prev'])<span class="sr-only">Collapse menu</span>
+                </button>
+            </div>
             <nav class="sidebar-nav" aria-label="Main">
                 @foreach ($groups as $groupLabel => $links)
                     <div class="sidebar-group">
@@ -124,10 +131,7 @@
                 <a class="btn btn-sm" href="{{ route('contact') }}">Contact us @include('partials.icon', ['name' => 'arrow'])</a>
             </div>
             <a class="sidebar-link sidebar-help-mini" href="{{ route('contact') }}" data-tip="Contact us">@include('partials.icon', ['name' => 'help'])<span>Contact us</span></a>
-            {{-- Folds the sidebar down to its icons (wide screens only); the choice is remembered on this device. --}}
-            <button class="sidebar-link sidebar-collapse" type="button" data-sidebar-collapse aria-controls="nav-links" aria-expanded="true" data-tip="Expand menu">
-                @include('partials.icon', ['name' => 'prev'])<span>Collapse menu</span>
-            </button>
+
         </aside>
         <button class="sidebar-scrim" type="button" data-nav-scrim tabindex="-1" aria-hidden="true"></button>
     @endauth
@@ -164,6 +168,10 @@
                 <details class="nav-profile" data-nav-profile>
                     <summary class="nav-profile-toggle" aria-label="Account menu for {{ $me->name }}">
                         @include('partials.avatar', ['user' => $me, 'size' => 'sm'])
+                        <span class="nav-profile-name">
+                            <strong>Hi, {{ collect(explode(' ', $me->name))->first(fn ($word) => ! str_ends_with($word, '.')) ?? $me->name }}</strong>
+                            <em>{{ $me->roleLabel() }}</em>
+                        </span>
                         @include('partials.icon', ['name' => 'chevron', 'class' => 'nav-profile-chevron'])
                     </summary>
                     <div class="nav-profile-panel">
