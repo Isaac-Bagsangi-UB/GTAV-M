@@ -11,17 +11,44 @@ use Symfony\Component\HttpFoundation\Response;
 
 class SessionController extends Controller
 {
+    /**
+     * The groups of sessions a speaker can switch between, with their labels.
+     *
+     * @var array<string, string>
+     */
+    public const SHOWS = [
+        'upcoming' => 'Upcoming',
+        'past' => 'Past',
+        'all' => 'All',
+    ];
+
+    /** The speaker's sessions, upcoming first; a search box (event, city, venue or topic) narrows both groups. */
     public function index(Request $request): View
     {
+        $show = array_key_exists((string) $request->query('show'), self::SHOWS) ? (string) $request->query('show') : 'upcoming';
+        $search = trim((string) $request->query('q'));
+        $needle = mb_strtolower($search);
+
         $sessions = $request->user()->sessions()
             ->with(['chapter', 'materials'])
             ->withCount('confirmedRegistrations')
             ->orderBy('starts_at')
-            ->get();
+            ->get()
+            ->filter(fn (Event $e) => $needle === '' || str_contains(mb_strtolower(implode(' ', [
+                $e->title, $e->venue, $e->city, $e->pivot->topic,
+            ])), $needle))
+            ->values();
+
+        $groups = [
+            'upcoming' => $sessions->filter(fn (Event $e) => $e->ends_at->isFuture())->values(),
+            'past' => $sessions->filter(fn (Event $e) => $e->ends_at->isPast())->reverse()->values(),
+        ];
 
         return view('speaker.sessions', [
-            'upcoming' => $sessions->filter(fn ($e) => $e->ends_at->isFuture()),
-            'past' => $sessions->filter(fn ($e) => $e->ends_at->isPast())->reverse(),
+            'groups' => $show === 'all' ? $groups : [$show => $groups[$show]],
+            'counts' => array_map(fn ($group) => $group->count(), $groups) + ['all' => $sessions->count()],
+            'show' => $show,
+            'search' => $search,
         ]);
     }
 

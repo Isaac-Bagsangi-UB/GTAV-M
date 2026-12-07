@@ -3,83 +3,71 @@
 @section('title', 'My sessions')
 @section('noindex', '1')
 
+@php
+    $headings = ['upcoming' => 'Upcoming', 'past' => 'Past sessions'];
+    $empty = ['upcoming' => 'You have no upcoming sessions.', 'past' => 'You have no past sessions yet.'];
+@endphp
+
 @section('content')
-    <div class="page-head">
+    <div class="page-head feed-head">
         <div>
-            <div class="eyebrow">{{ auth()->user()->company }}</div>
+            <div class="eyebrow">{{ auth()->user()->company ?: 'Guest speaker' }}</div>
             <h1>My sessions</h1>
+            <p class="feed-lead">
+                <strong>{{ $counts['upcoming'] }}</strong> upcoming, <strong>{{ $counts['past'] }}</strong> past
+                @if ($search !== '') matching your search @endif
+            </p>
         </div>
     </div>
 
-    @if ($upcoming->isEmpty() && $past->isEmpty())
-        <div class="empty">You have not been assigned to any event yet. A chapter manager will add you to a session.</div>
+    @if ($errors->any())
+        <div class="flash flash-error" role="alert">{{ $errors->first() }}</div>
     @endif
 
-    @foreach (['Upcoming' => $upcoming, 'Past' => $past] as $heading => $sessions)
-        @continue($sessions->isEmpty())
+    {{-- Same filter bar as the event feed and My passes. --}}
+    <form class="toolbar" method="GET" action="{{ route('speaker.sessions') }}" data-clean-query aria-label="Filter my sessions">
+        <div class="toolbar-search">
+            @include('partials.icon', ['name' => 'search'])
+            <input type="search" name="q" value="{{ $search }}" placeholder="Search event, city or topic" aria-label="Search my sessions">
+        </div>
+        <div class="pill-set toolbar-quick" role="group" aria-label="Show">
+            @foreach (\App\Http\Controllers\Speaker\SessionController::SHOWS as $value => $label)
+                <label class="pill"><input type="radio" name="show" value="{{ $value === 'upcoming' ? '' : $value }}" @checked($show === $value) data-autosubmit><span>{{ $label }} <em>{{ $counts[$value] }}</em></span></label>
+            @endforeach
+        </div>
+        @if ($search !== '')
+            <a class="toolbar-clear" href="{{ route('speaker.sessions', array_filter(['show' => $show === 'upcoming' ? null : $show])) }}">Clear search</a>
+        @endif
+    </form>
 
-        <h2>{{ $heading }}</h2>
-        @foreach ($sessions as $session)
-            <div class="card">
-                <div class="page-head" style="margin-bottom:12px">
-                    <div>
-                        <span class="badge badge-type">{{ $session->typeLabel() }}</span>
-                        <span class="badge">{{ $session->chapter->name }}</span>
-                        <h3 style="margin-top:8px"><a href="{{ route('events.show', $session) }}">{{ $session->title }}</a></h3>
-                        <div class="muted">{{ $session->dateRange() }} · {{ $session->venue }}@if ($session->city), {{ $session->city }}@endif</div>
-                        @if ($session->pivot->topic)
-                            <div style="margin-top:6px">Your topic: <strong>{{ $session->pivot->topic }}</strong></div>
-                        @endif
-                    </div>
-                    <div class="right">
-                        <div class="stat-value">{{ number_format($session->confirmed_registrations_count) }}</div>
-                        <div class="muted small">registered of {{ number_format($session->capacity) }} seats</div>
-                        @if ($session->ends_at->isPast())
-                            <a class="btn btn-sm btn-dark" style="margin-top:8px" data-download href="{{ route('speaker.certificate', $session) }}">Certificate (PDF)</a>
-                        @endif
-                    </div>
+    @foreach ($groups as $key => $sessions)
+        @if ($show === 'all' && $sessions->isEmpty())
+            @continue
+        @endif
+        <section class="feed-month" aria-labelledby="sessions-{{ $key }}">
+            <h2 class="feed-month-title" id="sessions-{{ $key }}">
+                {{ $headings[$key] }}
+                <span>{{ $sessions->count() }} {{ Str::plural('session', $sessions->count()) }}</span>
+            </h2>
+            @if ($sessions->isEmpty())
+                <div class="empty">
+                    @include('partials.icon', ['name' => 'mic', 'class' => 'icon-lg'])
+                    {{ $search !== '' ? 'No sessions match that search.' : $empty[$key] }}
                 </div>
-
-                <h3>Materials for attendees</h3>
-                @if ($session->materials->isEmpty())
-                    <p class="muted small">Nothing uploaded yet. Slides and handouts you add here unlock for registered attendees.</p>
-                @else
-                    <ul class="plain">
-                        @foreach ($session->materials as $material)
-                            <li>
-                                <div>
-                                    <a data-download href="{{ route('materials.download', $material) }}"><strong>{{ $material->title }}</strong></a>
-                                    <div class="muted small">{{ $material->original_name }} · {{ $material->sizeLabel() }}</div>
-                                </div>
-                                <form class="inline" method="POST" action="{{ route('materials.destroy', $material) }}" data-confirm="Remove this file?">
-                                    @csrf
-                                    @method('DELETE')
-                                    <button class="btn btn-sm btn-danger" type="submit">Remove</button>
-                                </form>
-                            </li>
-                        @endforeach
-                    </ul>
-                @endif
-
-                <form method="POST" action="{{ route('materials.store', $session) }}" enctype="multipart/form-data" style="margin-top:14px">
-                    @csrf
-                    <div class="field-row">
-                        <div class="field">
-                            <label for="title-{{ $session->id }}">Title</label>
-                            <input id="title-{{ $session->id }}" name="title" required maxlength="160">
-                        </div>
-                        <div class="field">
-                            <label for="file-{{ $session->id }}">File (up to 20 MB)</label>
-                            <input id="file-{{ $session->id }}" type="file" name="file" required>
-                        </div>
-                    </div>
-                    <button class="btn btn-sm btn-dark" type="submit">Upload material</button>
-                </form>
-            </div>
-        @endforeach
+            @else
+                <ol class="session-grid">
+                    @foreach ($sessions as $session)
+                        @include('partials.session-card', ['session' => $session])
+                    @endforeach
+                </ol>
+            @endif
+        </section>
     @endforeach
 
-    @if ($errors->any())
-        <div class="flash flash-error">{{ $errors->first() }}</div>
+    @if ($show === 'all' && $counts['all'] === 0)
+        <div class="empty">
+            @include('partials.icon', ['name' => 'mic', 'class' => 'icon-lg'])
+            {{ $search !== '' ? 'No sessions match that search.' : 'You have not been assigned to any event yet. A chapter manager will add you to a session.' }}
+        </div>
     @endif
 @endsection

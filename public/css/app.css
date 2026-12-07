@@ -1313,3 +1313,67 @@ ul.plain li:last-child { border-bottom: 0; }
 @media (max-width: 899px) {
     .profile-layout { grid-template-columns: 1fr; }
 }
+
+/* =====================================================================================================
+   My sessions (guest speakers): a photo band with the date and state, the event and the speaker's topic, how full
+   the room is with the next action, and the session's materials folded underneath with a one-line upload form.
+   ===================================================================================================== */
+.toolbar-clear { align-self: center; font-size: .78rem; color: var(--text-3); text-decoration: underline; text-underline-offset: 3px; }
+.toolbar-clear:hover { color: var(--gold-soft); }
+.session-grid { display: grid; gap: 18px; margin: 0; padding: 0; list-style: none; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); align-items: start; }
+.session-card { display: flex; flex-direction: column; min-width: 0; overflow: hidden; border: 1px solid rgba(255, 255, 255, .08); border-radius: 18px; background: #0f0f0f;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, .35), 0 14px 34px rgba(0, 0, 0, .35); transition: border-color var(--ease); }
+.session-card:hover { border-color: rgba(212, 175, 55, .35); }
+.session-card-media { position: relative; display: block; aspect-ratio: 5 / 2; color: inherit; }
+.session-card-media .cover { width: 100%; height: 100%; aspect-ratio: auto; max-height: none; border-radius: 0; }
+.session-card-media .cover-place { display: none; }
+.session-card-media::after { content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none;
+    background: linear-gradient(180deg, rgba(8, 8, 8, .5) 0%, rgba(8, 8, 8, 0) 35%, rgba(8, 8, 8, .15) 65%, #0f0f0f 100%); }
+.session-card-body { display: flex; flex-direction: column; gap: 5px; padding: 4px 16px 14px; }
+.session-card h3 { margin: 0; font-size: 1.2rem; line-height: 1.2; }
+.session-card h3 a { color: var(--text); }
+.session-card h3 a:hover { color: var(--gold-soft); }
+.session-card .ticket-card-meta { color: var(--text-2); }
+.session-topic { display: flex; align-items: flex-start; gap: 6px; margin: 4px 0 0; padding: 7px 10px; border-radius: 10px; background: rgba(212, 175, 55, .07);
+    font-size: .82rem; line-height: 1.4; color: var(--text); }
+.session-topic .icon { flex: none; width: 14px; height: 14px; margin-top: 2px; color: var(--gold); }
+.session-card-foot { display: flex; align-items: center; gap: 14px; margin-top: 8px; }
+.session-seats { flex: 1; min-width: 0; }
+.session-seats .ticket-card-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-3); }
+.session-seats .meter { height: 4px; min-width: 0; }
+.session-card-foot .btn { display: inline-flex; align-items: center; gap: 6px; flex: none; padding: 7px 14px; font-size: .66rem; letter-spacing: .08em; white-space: nowrap; }
+.session-card-foot .btn .icon { width: 13px; height: 13px; }
+
+.session-materials { border-top: 1px solid var(--hairline); }
+.session-materials summary { display: flex; align-items: center; gap: 8px; padding: 11px 16px; list-style: none; cursor: pointer; font-size: .8rem; font-weight: 600; color: var(--text-2); }
+.session-materials summary::-webkit-details-marker { display: none; }
+.session-materials summary:hover { color: var(--text); background: rgba(212, 175, 55, .04); }
+.session-materials summary:focus-visible { outline: 2px solid var(--gold); outline-offset: -2px; }
+.session-materials summary > .icon { width: 15px; height: 15px; color: var(--gold); }
+.session-materials summary em { padding: 1px 8px; border-radius: 999px; background: rgba(255, 255, 255, .08); font-style: normal; font-size: .7rem; color: var(--text-2); }
+.session-materials-chevron { margin-left: auto; transition: transform var(--ease); }
+.session-materials[open] .session-materials-chevron { transform: rotate(180deg); }
+.session-materials-body { display: grid; gap: 10px; padding: 0 16px 14px; }
+.session-materials-body > p { margin: 0; }
+.session-files { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.session-files li { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid var(--hairline); border-radius: 10px; }
+.session-files a { display: flex; flex-direction: column; flex: 1; min-width: 0; color: inherit; }
+.session-files a:hover strong { color: var(--gold-soft); }
+.session-files strong, .session-files span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.session-files strong { font-size: .86rem; }
+.session-files span { font-size: .72rem; color: var(--text-3); }
+.session-files form { flex: none; margin: 0; }
+.session-upload { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: center; margin: 0; }
+.session-upload input { min-width: 0; padding: 8px 12px; border: 1px solid rgba(255, 255, 255, .14); border-radius: 10px; font: inherit; font-size: .82rem;
+    background: rgba(0, 0, 0, .35); color: var(--text); transition: border-color var(--ease), box-shadow var(--ease); }
+.session-upload input::placeholder { color: var(--text-3); }
+.session-upload input:focus { outline: none; border-color: var(--gold); box-shadow: 0 0 0 3px rgba(212, 175, 55, .16); }
+.session-upload input[type="file"] { grid-column: 1 / -1; grid-row: 2; padding: 0; border: 0; background: none; box-shadow: none; font-size: .76rem; color: var(--text-3); }
+.session-upload input[type="file"]::file-selector-button { margin-right: 10px; padding: 5px 12px; border: 1px solid var(--line-strong); border-radius: 999px;
+    background: rgba(212, 175, 55, .08); font: inherit; font-size: .72rem; color: var(--gold-soft); cursor: pointer; }
+.session-upload .btn { padding: 8px 14px; font-size: .66rem; letter-spacing: .08em; }
+.session-materials-body .hint { margin: -4px 0 0; font-size: .72rem; color: var(--text-3); }
+@media (max-width: 559px) {
+    .session-grid { gap: 12px; }
+    .session-card h3 { font-size: 1.1rem; }
+}
