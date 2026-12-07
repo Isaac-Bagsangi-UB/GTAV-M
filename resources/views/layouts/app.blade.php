@@ -35,8 +35,8 @@
     {{-- Fonts are self-hosted: no third-party request, and the two main faces start loading at once. --}}
     <link rel="preload" href="{{ asset('fonts/inter-latin.woff') }}" as="font" type="font/woff" crossorigin>
     <link rel="preload" href="{{ asset('fonts/cormorant-garamond-latin.woff') }}" as="font" type="font/woff" crossorigin>
-    <link rel="stylesheet" href="{{ asset('css/app.css') }}?v=7">
-    <script src="{{ asset('js/app.js') }}?v=4" defer></script>
+    <link rel="stylesheet" href="{{ asset('css/app.css') }}?v=40">
+    <script src="{{ asset('js/app.js') }}?v=17" defer></script>
     @stack('head')
 </head>
 <body>
@@ -86,9 +86,8 @@
                 if ($me && $me->hasRole('attendee')) {
                     $links[] = ['My passes', 'registrations.index', 'registrations.*'];
                 }
-                if (! $me || $me->hasRole('attendee', 'speaker')) {
-                    $links[] = ['Browse events', 'events.index', 'events.*'];
-                }
+                // Every visitor can browse the public event feed; it marks each user's own events.
+                $links[] = ['Browse events', 'events.index', 'events.*'];
                 if (! $me) {
                     $links[] = ['Contact', 'contact', 'contact'];
                     $links[] = ['Log in', 'login', 'login'];

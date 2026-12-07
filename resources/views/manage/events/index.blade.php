@@ -12,15 +12,25 @@
         <a class="btn btn-primary" href="{{ route('manage.events.create') }}">New event</a>
     </div>
 
-    <form class="filters" method="GET" action="{{ route('manage.events.index') }}">
-        <input type="search" name="q" value="{{ request('q') }}" placeholder="Search by title" aria-label="Search events">
-        <select name="status" aria-label="Status">
-            <option value="">Any status</option>
-            @foreach (\App\Models\Event::STATUSES as $value => $label)
-                <option value="{{ $value }}" @selected(request('status') === $value)>{{ $label }}</option>
-            @endforeach
-        </select>
-        <button class="btn btn-dark" type="submit">Filter</button>
+    <form class="toolbar" method="GET" data-clean-query action="{{ route('manage.events.index') }}" aria-label="Search and filter events">
+        <div class="toolbar-search">
+            @include('partials.icon', ['name' => 'search'])
+            <input type="search" name="q" value="{{ request('q') }}" placeholder="Search by title" aria-label="Search events">
+        </div>
+        @component('partials.filter-more', ['active' => count(array_filter(request()->only(['status']))), 'inline' => true])
+            <select name="status" aria-label="Status">
+                <option value="">Any status</option>
+                @foreach (\App\Models\Event::STATUSES as $value => $label)
+                    <option value="{{ $value }}" @selected(request('status') === $value)>{{ $label }}</option>
+                @endforeach
+            </select>
+            <div class="toolbar-actions">
+                <button class="btn btn-dark btn-sm" type="submit">Filter</button>
+                @if (request()->hasAny(['q', 'status']))
+                    <a href="{{ route('manage.events.index') }}">Clear</a>
+                @endif
+            </div>
+        @endcomponent
     </form>
 
     @if ($events->isEmpty())

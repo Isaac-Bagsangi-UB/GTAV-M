@@ -121,6 +121,29 @@ class Event extends Model
         return $query->where('events.status', 'published');
     }
 
+    /**
+     * The flagship event to showcase first: the biggest upcoming main event (most sessions inside it, then most seats)
+     * that starts within 120 days and still takes registrations. Falls back to the next main event.
+     * Comes with its chapter, confirmed_registrations_count and sessions_count (its published sub-events).
+     */
+    public static function spotlight(): ?self
+    {
+        $mainEvents = fn () => static::published()
+            ->whereNull('parent_id')
+            ->where('ends_at', '>=', now())
+            ->with('chapter')
+            ->withCount(['confirmedRegistrations', 'children as sessions_count' => fn ($q) => $q->where('status', 'published')]);
+
+        return $mainEvents()
+            ->where('starts_at', '<=', now()->addDays(120))
+            ->where('registration_closes_at', '>=', now())
+            ->orderByDesc('sessions_count')
+            ->orderByDesc('capacity')
+            ->orderBy('starts_at')
+            ->first()
+            ?? $mainEvents()->orderBy('starts_at')->first();
+    }
+
     /** Uses the eager-loaded count when present, otherwise asks the database. */
     public function confirmedCount(): int
     {

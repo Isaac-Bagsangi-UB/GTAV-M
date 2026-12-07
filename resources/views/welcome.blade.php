@@ -51,10 +51,15 @@
     @if ($events->isEmpty())
         <div class="empty">No events are published yet. Check back soon.</div>
     @else
-        <div class="grid grid-3">
-            @foreach ($events as $event)
-                @include('partials.event-card', ['event' => $event])
-            @endforeach
-        </div>
+        @include('partials.event-feature', ['event' => $events->first()])
+
+        @if ($events->count() > 1)
+            <h3 class="agenda-heading">Also coming up</h3>
+            <ol class="agenda">
+                @foreach ($events->skip(1) as $event)
+                    @include('partials.event-row', ['event' => $event])
+                @endforeach
+            </ol>
+        @endif
     @endif
 @endsection

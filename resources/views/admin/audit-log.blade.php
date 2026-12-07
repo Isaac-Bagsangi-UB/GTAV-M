@@ -14,18 +14,25 @@
         A permanent record of who did what and when: sign-ins and failed attempts, account and role changes, event and chapter edits, registrations, uploaded files and generated reports. Entries cannot be edited or deleted from the website.
     </p>
 
-    <form class="filters" method="GET" action="{{ route('admin.audit-log') }}">
-        <input type="search" name="q" value="{{ request('q') }}" placeholder="Search descriptions" aria-label="Search the audit log">
-        <select name="group" aria-label="Type of activity">
-            <option value="">All activity</option>
-            @foreach ($groups as $value => $label)
-                <option value="{{ $value }}" @selected($group === $value)>{{ $label }}</option>
-            @endforeach
-        </select>
-        <button class="btn btn-dark" type="submit">Filter</button>
-        @if (request()->hasAny(['q', 'group']))
-            <a href="{{ route('admin.audit-log') }}">Clear</a>
-        @endif
+    <form class="toolbar" method="GET" data-clean-query action="{{ route('admin.audit-log') }}" aria-label="Search the audit log">
+        <div class="toolbar-search">
+            @include('partials.icon', ['name' => 'search'])
+            <input type="search" name="q" value="{{ request('q') }}" placeholder="Search descriptions" aria-label="Search the audit log">
+        </div>
+        @component('partials.filter-more', ['active' => count(array_filter(request()->only(['group']))), 'inline' => true])
+            <select name="group" aria-label="Type of activity">
+                <option value="">All activity</option>
+                @foreach ($groups as $value => $label)
+                    <option value="{{ $value }}" @selected($group === $value)>{{ $label }}</option>
+                @endforeach
+            </select>
+            <div class="toolbar-actions">
+                <button class="btn btn-dark btn-sm" type="submit">Filter</button>
+                @if (request()->hasAny(['q', 'group']))
+                    <a href="{{ route('admin.audit-log') }}">Clear</a>
+                @endif
+            </div>
+        @endcomponent
     </form>
 
     @if ($logs->isEmpty())
