@@ -8,58 +8,65 @@
         $isAdmin = auth()->user()->isAdmin();
     @endphp
 
-    <div class="page-head">
+    <div class="page-head rp-head">
         <div>
             <div class="eyebrow">{{ $isAdmin ? 'All chapters' : auth()->user()->chapter?->name }}</div>
             <h1>Reports</h1>
+            <p class="rp-lead">
+                Each report is a PDF built from live data, stamped with the date, time and who generated it, and recorded in the audit log.
+                @unless ($isAdmin) Reports cover your chapter only. @endunless
+            </p>
         </div>
     </div>
-    <p class="muted" style="max-width:68ch;margin-top:-16px;margin-bottom:36px">
-        Each report is generated as a PDF from live data, stamped with the date, time and the person who generated it, and recorded in the audit log.
-        @unless ($isAdmin) Reports cover your chapter only. @endunless
-    </p>
 
-    <div class="grid grid-3">
-        {{-- Report 1 --}}
-        <section class="card report-card card-lift" aria-labelledby="r1">
-            <span class="icon-badge">@include('partials.icon', ['name' => 'chart', 'class' => 'icon-lg'])</span>
-            <h2 id="r1">Chapter Performance</h2>
-            <p>How each chapter is doing: tickets sold against capacity, revenue and turnout, with every event and its sub-events.</p>
-            <ul class="includes">
-                <li>Totals and fill rate per chapter</li>
-                <li>Event and sub-event breakdown</li>
-                <li>Attendance rate from gate scans</li>
+    {{-- Three report cards of equal height: what the report shows on top, its options and the button lined up along the bottom. --}}
+    <div class="rp-grid">
+        <section class="rp-card" aria-labelledby="r1">
+            <header class="rp-card-head">
+                <span class="rp-icon">@include('partials.icon', ['name' => 'chart'])</span>
+                <h2 id="r1">Chapter Performance</h2>
+                <span class="rp-tag">PDF</span>
+            </header>
+            <p class="rp-text">How each chapter is doing: tickets sold against capacity, revenue and turnout, with every event and its sub-events.</p>
+            <ul class="rp-includes">
+                <li>@include('partials.icon', ['name' => 'check'])Totals and fill rate per chapter</li>
+                <li>@include('partials.icon', ['name' => 'check'])Event and sub-event breakdown</li>
+                <li>@include('partials.icon', ['name' => 'check'])Attendance rate from gate scans</li>
             </ul>
-            <form method="GET" action="{{ route('manage.reports.chapter-performance') }}" data-download>
+            <form class="rp-form" method="GET" action="{{ route('manage.reports.chapter-performance') }}" data-download>
                 @if ($isAdmin)
-                    <div class="field">
-                        <label for="r1-chapter">Chapter</label>
-                        <select id="r1-chapter" name="chapter">
+                    <label class="rp-field">
+                        <span>Chapter</span>
+                        <select name="chapter">
                             <option value="">All chapters</option>
                             @foreach ($chapters as $chapter)
                                 <option value="{{ $chapter->id }}">{{ $chapter->name }}</option>
                             @endforeach
                         </select>
-                    </div>
+                    </label>
+                @else
+                    <p class="rp-scope">@include('partials.icon', ['name' => 'building']){{ auth()->user()->chapter?->name }}</p>
                 @endif
-                <button class="btn btn-primary" type="submit">Generate PDF</button>
+                <button class="btn btn-primary btn-sm" type="submit">@include('partials.icon', ['name' => 'download'])Generate PDF</button>
             </form>
         </section>
 
-        {{-- Report 2 --}}
-        <section class="card report-card card-lift" aria-labelledby="r2">
-            <span class="icon-badge">@include('partials.icon', ['name' => 'users', 'class' => 'icon-lg'])</span>
-            <h2 id="r2">Event Attendance</h2>
-            <p>The attendance record for one event: every ticket holder, whether they were scanned in at the gate, and when.</p>
-            <ul class="includes">
-                <li>Checked in, not yet arrived, cancelled</li>
-                <li>Attendee list with check-in times</li>
-                <li>Attendance rate and ticket revenue</li>
+        <section class="rp-card" aria-labelledby="r2">
+            <header class="rp-card-head">
+                <span class="rp-icon">@include('partials.icon', ['name' => 'users'])</span>
+                <h2 id="r2">Event Attendance</h2>
+                <span class="rp-tag">PDF</span>
+            </header>
+            <p class="rp-text">The attendance record for one event: every ticket holder, whether they were scanned in at the gate, and when.</p>
+            <ul class="rp-includes">
+                <li>@include('partials.icon', ['name' => 'check'])Checked in, not yet arrived, cancelled</li>
+                <li>@include('partials.icon', ['name' => 'check'])Attendee list with check-in times</li>
+                <li>@include('partials.icon', ['name' => 'check'])Attendance rate and ticket revenue</li>
             </ul>
-            <form method="GET" action="{{ route('manage.reports.event-attendance') }}" data-download>
-                <div class="field">
-                    <label for="r2-event">Event</label>
-                    <select id="r2-event" name="event_id" required>
+            <form class="rp-form" method="GET" action="{{ route('manage.reports.event-attendance') }}" data-download>
+                <label class="rp-field">
+                    <span>Event</span>
+                    <select name="event_id" required>
                         @forelse ($eventGroups as $groupLabel => $groupEvents)
                             <optgroup label="{{ $groupLabel }}">
                                 @foreach ($groupEvents as $event)
@@ -70,47 +77,49 @@
                             <option value="" disabled selected>No events yet</option>
                         @endforelse
                     </select>
-                    @error('event_id') <div class="error">{{ $message }}</div> @enderror
-                </div>
-                <button class="btn btn-primary" type="submit" @disabled(empty($eventGroups))>Generate PDF</button>
+                    @error('event_id') <em class="rp-error">{{ $message }}</em> @enderror
+                </label>
+                <button class="btn btn-primary btn-sm" type="submit" @disabled(empty($eventGroups))>@include('partials.icon', ['name' => 'download'])Generate PDF</button>
             </form>
         </section>
 
-        {{-- Report 3 --}}
-        <section class="card report-card card-lift" aria-labelledby="r3">
-            <span class="icon-badge">@include('partials.icon', ['name' => 'coins', 'class' => 'icon-lg'])</span>
-            <h2 id="r3">Registration and Revenue</h2>
-            <p>Ticket sales over a period you choose: new registrations, cancellations and income, grouped by chapter and event.</p>
-            <ul class="includes">
-                <li>Registrations made in the period</li>
-                <li>Cancellations in the period</li>
-                <li>Revenue per event and in total</li>
+        <section class="rp-card" aria-labelledby="r3">
+            <header class="rp-card-head">
+                <span class="rp-icon">@include('partials.icon', ['name' => 'coins'])</span>
+                <h2 id="r3">Registration and Revenue</h2>
+                <span class="rp-tag">PDF</span>
+            </header>
+            <p class="rp-text">Ticket sales over a period you choose: new registrations, cancellations and income, grouped by chapter and event.</p>
+            <ul class="rp-includes">
+                <li>@include('partials.icon', ['name' => 'check'])Registrations made in the period</li>
+                <li>@include('partials.icon', ['name' => 'check'])Cancellations in the period</li>
+                <li>@include('partials.icon', ['name' => 'check'])Revenue per event and in total</li>
             </ul>
-            <form method="GET" action="{{ route('manage.reports.registration-revenue') }}" data-download>
-                <div class="field-row">
-                    <div class="field">
-                        <label for="r3-from">From</label>
-                        <input id="r3-from" type="date" name="from" value="{{ old('from', $defaultFrom) }}" required>
-                        @error('from') <div class="error">{{ $message }}</div> @enderror
-                    </div>
-                    <div class="field">
-                        <label for="r3-to">To</label>
-                        <input id="r3-to" type="date" name="to" value="{{ old('to', $defaultTo) }}" required>
-                        @error('to') <div class="error">{{ $message }}</div> @enderror
-                    </div>
+            <form class="rp-form" method="GET" action="{{ route('manage.reports.registration-revenue') }}" data-download>
+                <div class="rp-dates">
+                    <label class="rp-field">
+                        <span>From</span>
+                        <input type="date" name="from" value="{{ old('from', $defaultFrom) }}" required>
+                        @error('from') <em class="rp-error">{{ $message }}</em> @enderror
+                    </label>
+                    <label class="rp-field">
+                        <span>To</span>
+                        <input type="date" name="to" value="{{ old('to', $defaultTo) }}" required>
+                        @error('to') <em class="rp-error">{{ $message }}</em> @enderror
+                    </label>
                 </div>
                 @if ($isAdmin)
-                    <div class="field">
-                        <label for="r3-chapter">Chapter</label>
-                        <select id="r3-chapter" name="chapter">
+                    <label class="rp-field">
+                        <span>Chapter</span>
+                        <select name="chapter">
                             <option value="">All chapters</option>
                             @foreach ($chapters as $chapter)
                                 <option value="{{ $chapter->id }}">{{ $chapter->name }}</option>
                             @endforeach
                         </select>
-                    </div>
+                    </label>
                 @endif
-                <button class="btn btn-primary" type="submit">Generate PDF</button>
+                <button class="btn btn-primary btn-sm" type="submit">@include('partials.icon', ['name' => 'download'])Generate PDF</button>
             </form>
         </section>
     </div>

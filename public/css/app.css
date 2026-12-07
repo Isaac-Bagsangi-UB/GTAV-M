@@ -1895,3 +1895,50 @@ ul.plain li:last-child { border-bottom: 0; }
 .db-row-main { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); }
 @media (max-width: 1279px) { .db-row-main { grid-template-columns: 1fr; } }
 @media (max-width: 559px) { .db-spark { flex-basis: auto; flex-shrink: 0; } }
+
+/* =====================================================================================================
+   Reports: three equal cards. Icon, name and a PDF tag on top; a short description and what the report includes;
+   then the options and the button, lined up along the bottom of every card.
+   ===================================================================================================== */
+.rp-head { margin-bottom: 20px; }
+.rp-lead { max-width: 70ch; margin: 8px 0 0; font-size: .92rem; color: var(--text-2); }
+.rp-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; align-items: stretch; }
+.rp-card { display: flex; flex-direction: column; gap: 12px; min-width: 0; padding: 20px; border: 1px solid var(--line); border-radius: 18px;
+    background: linear-gradient(160deg, rgba(212, 175, 55, .07), rgba(20, 20, 20, .9) 45%); transition: border-color var(--ease), transform var(--ease); }
+.rp-card:hover { border-color: var(--line-strong); transform: translateY(-2px); }
+.rp-card-head { display: flex; align-items: center; gap: 12px; }
+.rp-icon { flex: none; display: inline-grid; place-items: center; width: 42px; height: 42px; border: 1px solid var(--line-strong); border-radius: 12px;
+    background: rgba(212, 175, 55, .1); color: var(--gold); }
+.rp-icon .icon { width: 21px; height: 21px; }
+.rp-card h2 { flex: 1; min-width: 0; margin: 0; font-size: 1.3rem; line-height: 1.15; }
+.rp-tag { flex: none; padding: 2px 9px; border: 1px solid var(--line-strong); border-radius: 999px; font-size: .62rem; font-weight: 700; letter-spacing: .1em; color: var(--gold-soft); }
+.rp-text { margin: 0; font-size: .86rem; line-height: 1.55; color: var(--text-2); }
+.rp-includes { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; font-size: .8rem; color: var(--text-2); }
+.rp-includes li { display: flex; align-items: flex-start; gap: 8px; }
+.rp-includes .icon { flex: none; width: 14px; height: 14px; margin-top: 2px; color: var(--gold); stroke-width: 2.2; }
+.rp-form { display: grid; gap: 10px; margin: auto 0 0; padding-top: 14px; border-top: 1px solid var(--hairline); }
+.rp-dates { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.rp-field { display: grid; gap: 5px; min-width: 0; }
+.rp-field > span { font-size: .62rem; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: var(--text-3); }
+.rp-field select, .rp-field input { width: 100%; min-width: 0; min-height: 42px; padding: 0 12px; border: 1px solid rgba(255, 255, 255, .12); border-radius: 12px; font: inherit; font-size: .84rem;
+    color: var(--text); background-color: rgba(0, 0, 0, .35); color-scheme: dark; transition: border-color var(--ease), box-shadow var(--ease); }
+.rp-field select { appearance: none; -webkit-appearance: none; padding-right: 36px; cursor: pointer; text-overflow: ellipsis;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%23D4AF37' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+    background-repeat: no-repeat; background-position: right 12px center; }
+.rp-field option, .rp-field optgroup { background: #1A1A1A; color: var(--text); }
+.rp-field select:hover, .rp-field input:hover { border-color: var(--line-strong); }
+.rp-field select:focus, .rp-field input:focus { outline: none; border-color: var(--gold); box-shadow: 0 0 0 3px rgba(212, 175, 55, .16); }
+.rp-error { font-style: normal; font-size: .74rem; color: var(--red); }
+.rp-scope { display: flex; align-items: center; gap: 8px; min-height: 42px; margin: 0; padding: 0 12px; border: 1px dashed var(--line); border-radius: 12px; font-size: .84rem; color: var(--text-2); }
+.rp-scope .icon { width: 16px; height: 16px; color: var(--gold); }
+.rp-form .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 42px; }
+.rp-form .btn .icon { width: 15px; height: 15px; }
+@media (max-width: 1279px) {
+    .rp-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .rp-grid > :last-child { grid-column: 1 / -1; }
+}
+@media (max-width: 767px) {
+    .rp-grid { grid-template-columns: 1fr; }
+    .rp-card { padding: 16px; }
+}
+@media (min-width: 768px) and (max-width: 1535px) { .rp-tag { display: none; } }
