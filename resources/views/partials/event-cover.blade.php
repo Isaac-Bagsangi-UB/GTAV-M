@@ -1,7 +1,7 @@
 {{--
     Event cover: the venue photo when one was uploaded, otherwise a drawn cover in the brand colours
     (gold line art of the event type with the city name engraved behind it).
-    Expects: $event. Optional: $variant ('card' or 'hero'), $eager (true for the first image on a page).
+    Expects: $event. Optional: $variant ('card', 'thumb', 'feature' or 'hero'), $eager (true for the first image on a page).
 --}}
 @php
     $variant ??= 'card';
@@ -16,7 +16,7 @@
 <div class="cover cover-{{ $variant }}">
     @if ($photo)
         <img src="{{ $photo }}" alt="{{ $event->venue }}{{ $event->city ? ', '.$event->city : '' }}"
-             width="1280" height="600" @if ($event->cover_credit) title="{{ $event->cover_credit }}" @endif loading="{{ $eager ? 'eager' : 'lazy' }}" decoding="async">
+             width="1280" height="600" loading="{{ $eager ? 'eager' : 'lazy' }}" decoding="async">
     @else
         <svg viewBox="0 0 640 300" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">
             <defs>

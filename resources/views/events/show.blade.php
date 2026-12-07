@@ -109,11 +109,11 @@
             @if ($event->children->isNotEmpty())
                 <h2>Sessions inside this event</h2>
                 <p class="muted">Workshops have their own seat limits and need a separate registration.</p>
-                <div class="grid grid-2" style="margin-bottom:20px">
+                <ol class="agenda agenda-compact" style="margin-bottom:28px">
                     @foreach ($event->children as $child)
-                        @include('partials.event-card', ['event' => $child->setRelation('chapter', $event->chapter)])
+                        @include('partials.event-row', ['event' => $child->setRelation('chapter', $event->chapter)])
                     @endforeach
-                </div>
+                </ol>
             @endif
 
             <div class="card">
@@ -145,6 +145,15 @@
 
         <aside>
             <div class="card">
+                @if ($event->starts_at->isFuture())
+                    @php $untilStart = now()->diff($event->starts_at); @endphp
+                    <div class="event-countdown" data-countdown="{{ $event->starts_at->toIso8601String() }}" role="timer" aria-label="Time until the event starts">
+                        <div><strong data-unit="days">{{ $untilStart->days }}</strong><span>Days</span></div>
+                        <div><strong data-unit="hours">{{ $untilStart->h }}</strong><span>Hours</span></div>
+                        <div><strong data-unit="minutes">{{ $untilStart->i }}</strong><span>Min</span></div>
+                        <div><strong data-unit="seconds">{{ $untilStart->s }}</strong><span>Sec</span></div>
+                    </div>
+                @endif
                 <div class="price" style="font-size:1.8rem">{{ $event->priceLabel() }}</div>
                 <p class="muted small">per attendee</p>
 
@@ -184,6 +193,22 @@
                 @else
                     <p class="muted small">Registration is for attendee accounts. You are signed in as {{ $user->roleLabel() }}.</p>
                 @endif
+                @php
+                    $calendarDates = $event->starts_at->copy()->utc()->format('Ymd\THis\Z').'/'.$event->ends_at->copy()->utc()->format('Ymd\THis\Z');
+                    $calendarPlace = $event->venue.($event->city ? ', '.$event->city : '');
+                @endphp
+                <div class="event-actions"
+                     data-event-title="{{ $event->title }}"
+                     data-event-start="{{ $event->starts_at->copy()->utc()->format('Ymd\THis\Z') }}"
+                     data-event-end="{{ $event->ends_at->copy()->utc()->format('Ymd\THis\Z') }}"
+                     data-event-place="{{ $calendarPlace }}"
+                     data-event-url="{{ route('events.show', $event) }}">
+                    <a class="btn btn-sm" target="_blank" rel="noopener" href="https://calendar.google.com/calendar/render?{{ http_build_query(['action' => 'TEMPLATE', 'text' => $event->title, 'dates' => $calendarDates, 'location' => $calendarPlace, 'details' => route('events.show', $event)]) }}">
+                        @include('partials.icon', ['name' => 'calendar']) Google Calendar
+                    </a>
+                    <button class="btn btn-sm" type="button" data-calendar-file hidden>@include('partials.icon', ['name' => 'calendar']) Outlook / Apple (.ics)</button>
+                    <button class="btn btn-sm" type="button" data-share hidden><span data-share-label>Share event</span></button>
+                </div>
             </div>
         </aside>
     </div>
