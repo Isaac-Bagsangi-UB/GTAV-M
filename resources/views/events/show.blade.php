@@ -116,7 +116,7 @@
                 </ol>
             @endif
 
-            <div class="card">
+            <div class="card" id="materials">
                 <h2>Materials</h2>
                 @if ($canAccessMaterials)
                     @if ($materials->isEmpty())

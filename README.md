@@ -81,7 +81,7 @@ Open http://127.0.0.1:8000. No `npm` build is needed: the interface uses the pla
 > takes 20 to 40 seconds.
 >
 > **Venue photos:** one free-licensed Wikimedia Commons photo per city ships with the project in
-> `database/seeders/covers`, so seeding adds them with no internet. If your database was seeded before the
+> `database/seeders/covers` (all eight chapter cities and the Philippine events), so seeding adds them with no internet. If your database was seeded before the
 > photos were added, run `php artisan db:seed --class=CoverPhotoSeeder` to add them; covers a manager uploaded
 > are kept. The photographer is credited under each photo on the event page.
 
@@ -115,7 +115,7 @@ Password for all of them: `password`
 4. **Administrator:** all chapters, the participation matrix, users and roles, the audit log of everything above.
 5. **Speaker:** sees assigned sessions, uploads slides, downloads the speaker certificate for the past expo.
 6. **Forgotten password:** on the log in page, request a reset link. With `MAIL_MAILER=log` the email is written to `storage/logs/laravel.log`; open the link from there.
-7. **API:** run the examples in `API.md`.
+7. **API:** get a token with `POST /api/v1/auth/token` (`email`, `password`, `device_name`), then call the endpoints in `routes/api.php` with `Authorization: Bearer <token>`.
 
 ## The 8 technical requirements
 
@@ -126,7 +126,7 @@ Password for all of them: `password`
 | 3 | Advanced relationships | Many-to-many: `User::registeredEvents()` / `Event::attendees()` through the `registrations` pivot, and `User::sessions()` / `Event::speakers()` through `event_speaker`. Has-many-through: `Chapter::registrations()` (chapters → events → registrations). Test: `DatabaseRelationshipsTest`. |
 | 4 | 1,000+ seeded records | `DatabaseSeeder` creates about 3,000 records across 4 chapters, including the Philippines (Manila, Cebu, Davao, Baguio); the year of chapter history is built with factories and relationship states (`for()`, `sequence()`, `registeredDuring()`, `CheckInFactory::admits()`). Test: `DatabaseSeederTest`. |
 | 5 | File upload and download | Workshop materials: validated by type and size (20 MB), stored with the `Storage` facade on the private disk, downloaded only by registered attendees, speakers and staff (`MaterialController`). Event cover photos: validated as images (JPG, PNG, WebP, 4 MB, at least 800 × 450), stored privately and streamed by `EventBrowseController@cover`. Tests: `MaterialFilesTest`, `EventCoverTest`. |
-| 6 | Token API | `routes/api.php`, `/api/v1`, Sanctum bearer tokens, `EventResource` and `RegistrationResource`. Tests: `ApiEndpointsTest`, `GateCheckInTest`. Reference: `API.md`. |
+| 6 | Token API | `routes/api.php`, `/api/v1`, Sanctum bearer tokens, `EventResource` and `RegistrationResource`. Tests: `ApiEndpointsTest`, `GateCheckInTest`. |
 | 7 | Unit and feature tests | `tests/Unit` (capacity and window rules, cancellation and certificate rules, report totals, file size labels, ticket tokens) and `tests/Feature` (routes, authorization, uploads, API structure, reports, seeding). |
 | 8 | MVC structure | Web controllers by role in `app/Http/Controllers/{Auth,Admin,Manage,Speaker,Gate}`, API controllers in `app/Http/Controllers/Api`, business rules in `app/Services`, Blade views. |
 
@@ -148,7 +148,7 @@ app/Support/                    QrCode.php (QR as SVG), Brand.php (logo for PDFs
 database/migrations/            Laravel's users, cache and jobs tables, plus 9 for this app (incl. API tokens)
 database/factories/  database/seeders/   test factories and demo data
 tests/Unit/  tests/Feature/      PHPUnit unit and feature tests (php artisan test)
-API.md  DEPLOYMENT.md            REST API reference; going live on a server
+DEPLOYMENT.md                    going live on a server
 resources/views/                Blade templates; pdf/ = pass, certificate, reports; errors/ = branded error pages
 resources/fonts/                heading font for PDFs
 public/css/app.css              the whole stylesheet, no npm build needed

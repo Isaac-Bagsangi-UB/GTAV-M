@@ -16,18 +16,50 @@ use Symfony\Component\HttpFoundation\Response;
 /** The attendee's own registrations, entry passes and certificates. */
 class RegistrationController extends Controller
 {
+    /**
+     * The groups of passes a visitor can switch between, with their labels.
+     *
+     * @var array<string, string>
+     */
+    public const SHOWS = [
+        'upcoming' => 'Upcoming',
+        'past' => 'Past',
+        'cancelled' => 'Cancelled',
+        'all' => 'All',
+    ];
+
+    /**
+     * The attendee's passes, grouped into upcoming, past and cancelled. A search box (event, city, venue or
+     * reference) and an event-type filter narrow every group; "show" picks which group is listed.
+     */
     public function index(Request $request): View
     {
+        $show = array_key_exists((string) $request->query('show'), self::SHOWS) ? (string) $request->query('show') : 'upcoming';
+        $type = array_key_exists((string) $request->query('type'), Event::TYPES) ? (string) $request->query('type') : null;
+        $search = mb_strtolower(trim((string) $request->query('q')));
+
         $registrations = $request->user()->registrations()
             ->with(['event' => fn ($q) => $q->with('chapter')->withCount('materials')])
             ->get()
+            ->filter(fn (Registration $r) => (! $type || $r->event->type === $type)
+                && ($search === '' || str_contains(mb_strtolower(implode(' ', [
+                    $r->event->title, $r->event->venue, $r->event->city, $r->reference_code,
+                ])), $search)))
             ->sortBy(fn (Registration $r) => $r->event->starts_at)
             ->values();
 
+        $groups = [
+            'upcoming' => $registrations->filter(fn ($r) => $r->isConfirmed() && $r->event->ends_at->isFuture())->values(),
+            'past' => $registrations->filter(fn ($r) => $r->isConfirmed() && $r->event->ends_at->isPast())->reverse()->values(),
+            'cancelled' => $registrations->reject(fn ($r) => $r->isConfirmed())->values(),
+        ];
+
         return view('registrations.index', [
-            'upcoming' => $registrations->filter(fn ($r) => $r->isConfirmed() && $r->event->ends_at->isFuture()),
-            'past' => $registrations->filter(fn ($r) => $r->isConfirmed() && $r->event->ends_at->isPast())->reverse(),
-            'cancelled' => $registrations->reject(fn ($r) => $r->isConfirmed()),
+            'groups' => $show === 'all' ? $groups : [$show => $groups[$show]],
+            'counts' => array_map(fn ($group) => $group->count(), $groups) + ['all' => $registrations->count()],
+            'show' => $show,
+            'activeType' => $type,
+            'search' => trim((string) $request->query('q')),
         ]);
     }
 

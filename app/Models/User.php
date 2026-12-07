@@ -93,6 +93,14 @@ class User extends Authenticatable
         return self::ROLES[$this->role] ?? ucfirst($this->role);
     }
 
+    /** Address of the profile picture, or null when the person shows their initials instead. */
+    public function photoUrl(): ?string
+    {
+        return $this->photo_path
+            ? route('profile.photo', ['v' => $this->updated_at?->timestamp])
+            : null;
+    }
+
     public function getNameAttribute(): string
     {
         return trim(($this->first_name ?? '').' '.($this->last_name ?? ''));

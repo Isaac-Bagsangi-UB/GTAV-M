@@ -92,7 +92,7 @@
                     @endif
                 </span>
                 @foreach ($chips as $key => $label)
-                    <a class="feed-chip" href="{{ request()->fullUrlWithoutQuery([$key, 'page']) }}" aria-label="Remove filter: {{ $label }}">{{ $label }}<span aria-hidden="true">&times;</span></a>
+                    <a class="feed-chip" href="{{ request()->fullUrlWithoutQuery([$key, 'page']) }}" aria-label="Remove filter: {{ $label }}">{{ $label }}<span aria-hidden="true">@include('partials.icon', ['name' => 'close'])</span></a>
                 @endforeach
             </div>
 

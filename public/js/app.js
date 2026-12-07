@@ -25,6 +25,28 @@
     // Coming back with the browser's Back button restores a clean page.
     window.addEventListener('pageshow', stopProgress);
 
+    /* ---- Account menu beside the logo: closes on a click elsewhere or Escape, and opening it closes the mobile menu ---- */
+    var profile = document.querySelector('[data-nav-profile]');
+    if (profile) {
+        document.addEventListener('click', function (event) {
+            if (profile.open && !profile.contains(event.target)) profile.open = false;
+        });
+        document.addEventListener('keydown', function (event) {
+            if (event.key === 'Escape' && profile.open) {
+                profile.open = false;
+                profile.querySelector('summary').focus();
+            }
+        });
+        profile.addEventListener('toggle', function () {
+            var menu = document.getElementById('nav-links');
+            var menuToggle = document.getElementById('nav-toggle');
+            if (profile.open && menu && menu.classList.contains('is-open')) {
+                menu.classList.remove('is-open');
+                if (menuToggle) menuToggle.setAttribute('aria-expanded', 'false');
+            }
+        });
+    }
+
     /* ---- Mobile menu ---- */
     var toggle = document.getElementById('nav-toggle');
     var links = document.getElementById('nav-links');
@@ -44,8 +66,11 @@
                 toggle.focus();
             }
         });
-        // Widening the window past the xl breakpoint shows the full bar, so reset the menu.
-        var fullBar = window.matchMedia('(min-width: 1280px)');
+        // Signed in, the menu is a sidebar drawer: a tap on the dimmed page behind it closes it.
+        var scrim = document.querySelector('[data-nav-scrim]');
+        if (scrim) scrim.addEventListener('click', closeMenu);
+        // Widening the window past the breakpoint shows the full bar (or the fixed sidebar), so reset the menu.
+        var fullBar = window.matchMedia(links.getAttribute('data-wide') || '(min-width: 1280px)');
         if (fullBar.addEventListener) fullBar.addEventListener('change', function (event) {
             if (event.matches) closeMenu();
         });
@@ -104,6 +129,24 @@
             saveSetting(key, panel.open ? 'closed' : 'open');
         });
     });
+
+    /* ---- Sidebar: folds down to its icons and back; remembered on this device ---- */
+    var collapseButton = document.querySelector('[data-sidebar-collapse]');
+    if (collapseButton) {
+        var root = document.documentElement;
+        var showState = function () {
+            var collapsed = root.classList.contains('sidebar-collapsed');
+            collapseButton.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+            collapseButton.querySelector('span').textContent = collapsed ? 'Expand menu' : 'Collapse menu';
+            collapseButton.title = collapsed ? 'Expand menu' : 'Collapse menu';
+        };
+        showState();
+        collapseButton.addEventListener('click', function () {
+            root.classList.toggle('sidebar-collapsed');
+            saveSetting('gtavm.sidebar', root.classList.contains('sidebar-collapsed') ? 'collapsed' : 'expanded');
+            showState();
+        });
+    }
 
     /* ---- Filters that apply as soon as a choice is made ---- */
     document.querySelectorAll('[data-autosubmit]').forEach(function (field) {

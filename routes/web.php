@@ -15,6 +15,7 @@ use App\Http\Controllers\Manage\EventController as ManageEventController;
 use App\Http\Controllers\Manage\EventSpeakerController;
 use App\Http\Controllers\Manage\ReportController;
 use App\Http\Controllers\MaterialController;
+use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\RegistrationController;
 use App\Http\Controllers\SitemapController;
 use App\Http\Controllers\Speaker\SessionController;
@@ -55,6 +56,14 @@ Route::middleware('guest')->group(function () {
 Route::middleware('auth')->group(function () {
     Route::post('/logout', [LoginController::class, 'destroy'])->name('logout');
     Route::get('/dashboard', [HomeController::class, 'dashboard'])->name('dashboard');
+
+    // Everyone's own profile: picture, details and password.
+    Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
+    Route::put('/profile', [ProfileController::class, 'update'])->name('profile.update');
+    Route::put('/profile/password', [ProfileController::class, 'updatePassword'])->name('profile.password');
+    Route::get('/profile/photo', [ProfileController::class, 'photo'])->name('profile.photo');
+    Route::post('/profile/photo', [ProfileController::class, 'updatePhoto'])->name('profile.photo.update');
+    Route::delete('/profile/photo', [ProfileController::class, 'destroyPhoto'])->name('profile.photo.destroy');
 
     // Workshop materials. Access is checked per event (gates in AppServiceProvider).
     Route::get('/materials/{material}', [MaterialController::class, 'download'])->name('materials.download');

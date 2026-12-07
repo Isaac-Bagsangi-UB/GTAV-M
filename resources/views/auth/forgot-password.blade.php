@@ -19,6 +19,6 @@
             <button class="btn btn-primary" type="submit">Send reset link</button>
         </form>
 
-        <p class="small" style="margin-top:20px"><a href="{{ route('login') }}">&larr; Back to log in</a></p>
+        <p class="small" style="margin-top:20px"><a class="link-icon" href="{{ route('login') }}">@include('partials.icon', ['name' => 'back'])Back to log in</a></p>
     </div>
 @endsection
