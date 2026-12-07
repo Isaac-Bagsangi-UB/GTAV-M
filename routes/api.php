@@ -14,7 +14,7 @@ use Illuminate\Support\Facades\Route;
 | Authentication: Laravel Sanctum bearer tokens.
 |   1. POST /api/v1/auth/token  { email, password, device_name }
 |   2. Send "Authorization: Bearer <token>" with every other request.
-| See API.md for the full reference.
+| Response shapes: app/Http/Resources. Tests: tests/Feature/ApiEndpointsTest.php.
 */
 Route::prefix('v1')->group(function () {
     // Public
