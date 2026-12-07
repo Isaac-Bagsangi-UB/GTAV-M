@@ -503,7 +503,6 @@ main.page { animation: page-in .5s ease both; }
 .ticket-card-date span:last-child { color: var(--text-3); letter-spacing: .14em; }
 .ticket-card-date strong { margin: 4px 0; font-size: 1.45rem; font-weight: 600; color: var(--text); }
 /* status on the photo: a solid dark chip, so it reads on bright photos too */
-.ticket-card .ticket-card-state { position: absolute; top: 12px; right: 12px; z-index: 2; max-width: calc(100% - 92px); overflow: hidden; text-overflow: ellipsis; background: rgba(12, 12, 12, .82); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
 .ticket-card-ribbon { position: absolute; right: 12px; bottom: 12px; z-index: 2; display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border-radius: 999px;
     background: var(--gold-gradient); color: #17130A; font-size: .66rem; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; box-shadow: 0 4px 14px rgba(0, 0, 0, .45); }
 .ticket-card-ribbon .icon { width: 14px; height: 14px; }
@@ -1040,7 +1039,6 @@ ul.plain li:last-child { border-bottom: 0; }
 .ticket-card-media .cover { aspect-ratio: 2 / 1; max-height: var(--card-media-max); }
 .ticket-card-date { top: 10px; left: 10px; width: 48px; padding: 5px 0 4px; }
 .ticket-card-date strong { margin: 2px 0; font-size: 1.2rem; }
-.ticket-card .ticket-card-state { top: 10px; right: 10px; }
 .ticket-card .cover-place { left: 14px; bottom: 10px; }
 .ticket-card-body { gap: 6px; padding: 12px 16px 14px; }
 .ticket-card h3 { min-height: 2.36em; font-size: 1.18rem; }
@@ -1121,26 +1119,74 @@ ul.plain li:last-child { border-bottom: 0; }
 .event-countdown span { margin-top: 4px; font-size: .58rem; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: var(--text-3); }
 
 /* =====================================================================================================
-   Event feed, tidy layout: every ticket card has the same shape and rhythm
+   Event feed, compact cards: small enough to scan a whole row at a glance, with the same shape every time
+   - Photo 2:1 across the full card width (about 115 to 150px tall), with only the date tile and a short state ("Open", "Sold out").
+   - Type and "when" on one line, the title on two, date and place on one line each (full text on hover).
+   - Price, seats and the arrow line up along the bottom of every card in a row.
+   - Phones: each card becomes a row with the photo on the left, so a screen holds three or four events.
    - The month heading is solid, so cards scrolling under it never show through.
-   - Type and "when" share one line; the title always takes two lines; date, place and chapter take one line each
-     (the full text shows on hover), so prices, seat bars and arrows line up across a row.
    ===================================================================================================== */
-.feed-month-title { margin-bottom: 16px; padding: 12px 0 10px; background: var(--bg); -webkit-backdrop-filter: none; backdrop-filter: none;
-    box-shadow: 0 -12px 0 var(--bg), 0 1px 0 var(--line); border-bottom: 0; }
-.ticket-card-eyebrow { flex-wrap: nowrap; min-width: 0; }
-.ticket-card-eyebrow > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ticket-card-when { flex: none; }
-.ticket-card h3 { min-height: 2.36em; }
-.ticket-card-meta .meta { min-width: 0; }
-.ticket-card-meta .meta span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; overflow-wrap: normal; }
-.ticket-card-meta .meta .icon { flex: none; }
-.ticket-card-body { gap: 8px; }
-.ticket-card-stub { align-items: center; }
-.ticket-card-seats .ticket-card-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ticket-card .ticket-card-state { max-width: calc(100% - 84px); padding-inline: 9px; letter-spacing: .06em; white-space: nowrap; }
-.ticket-card-date { transition: transform var(--ease), box-shadow var(--ease); }
+.feed-month { margin-bottom: 28px; }
+.feed-month-title { margin: 0 0 14px; padding: 10px 0 8px; font-size: clamp(1.25rem, 1rem + .7vw, 1.6rem); background: var(--bg);
+    -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: 0 -12px 0 var(--bg), 0 1px 0 var(--line); border-bottom: 0; }
+.feed-month-title span { font-size: .66rem; letter-spacing: .12em; }
+.ticket-grid { gap: 16px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 228px), 1fr)); }
+.ticket-card-link { border-radius: 14px; }
+.ticket-card-media .cover { width: 100%; aspect-ratio: 2 / 1; max-height: none; }
+.ticket-card .cover-place { display: none; }
+.ticket-card-date { top: 8px; left: 8px; width: 42px; padding: 4px 0 5px; border-radius: 10px; transition: transform var(--ease), box-shadow var(--ease); }
+.ticket-card-date span { font-size: .56rem; letter-spacing: .14em; }
+.ticket-card-date strong { margin: 1px 0 0; font-size: 1.1rem; line-height: 1; }
 .ticket-card-link:hover .ticket-card-date { transform: translateY(-2px); box-shadow: 0 8px 18px rgba(0, 0, 0, .45), 0 0 0 1px rgba(212, 175, 55, .35); }
+.ticket-card-state { position: absolute; top: 8px; right: 8px; z-index: 2; display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px 3px 8px; border-radius: 999px;
+    font-size: .68rem; font-weight: 600; line-height: 1.4; white-space: nowrap; color: var(--text-2); background: rgba(12, 12, 12, .8);
+    -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); border: 1px solid rgba(255, 255, 255, .08); }
+.ticket-card-state::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.ticket-card-state.state-open { color: var(--green); }
+.ticket-card-state.state-full, .ticket-card-state.state-not_open { color: var(--gold-soft); }
+.ticket-card-ribbon { right: 8px; bottom: 8px; padding: 3px 9px; font-size: .6rem; }
+.ticket-card-body { gap: 4px; padding: 10px 14px 10px; }
+.ticket-card-eyebrow { display: flex; align-items: center; gap: 8px; min-width: 0; margin: 0; font-size: .68rem; letter-spacing: .08em; flex-wrap: nowrap; }
+.ticket-card-eyebrow > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ticket-card-when { flex: none; margin-left: auto; font-size: .66rem; letter-spacing: .04em; text-transform: none; color: var(--text-3); }
+.ticket-card-when.is-live { color: var(--green); }
+.ticket-card h3 { min-height: 2.4em; margin: 0 0 2px; font-size: 1.08rem; line-height: 1.2; }
+.ticket-card-parent { font-size: .74rem; }
+.ticket-card-meta { gap: 2px; margin: 0; font-size: .78rem; line-height: 1.5; }
+.ticket-card-meta .meta { gap: 6px; align-items: center; min-width: 0; }
+.ticket-card-meta .meta .icon { flex: none; width: 13px; height: 13px; }
+.ticket-card-meta .meta span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; overflow-wrap: normal; }
+.ticket-card-stub { grid-template-columns: auto minmax(0, 1fr) 28px; align-items: center; gap: 12px; padding: 9px 14px 11px; }
+.ticket-card-stub::before, .ticket-card-stub::after { top: -8px; width: 14px; height: 14px; }
+.ticket-card-stub::before { left: -8px; }
+.ticket-card-stub::after { right: -8px; }
+.ticket-card-stub .price { font-size: 1.12rem; line-height: 1; }
+.ticket-card-label { margin-bottom: 3px; font-size: .62rem; letter-spacing: .06em; }
+.ticket-card-seats .ticket-card-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ticket-card-seats .meter { height: 4px; }
+.ticket-card-go { width: 28px; height: 28px; }
+.ticket-card-go .icon { width: 13px; height: 13px; }
+
+/* Feed heading and flagship event: one step smaller, so the first cards come into view sooner. */
+.feed-head { margin-bottom: 20px; }
+.feed-head h1 { font-size: clamp(1.8rem, 1.4rem + 1.3vw, 2.6rem); }
+.feed-lead { font-size: .95rem; }
+.spotlight-title { font-size: clamp(1.35rem, 1.1rem + .9vw, 1.9rem); }
+
+@media (max-width: 559px) {
+    .ticket-grid { gap: 10px; }
+    .ticket-card-link { display: grid; grid-template-columns: 112px minmax(0, 1fr); grid-template-rows: 1fr auto; }
+    .ticket-card-media { grid-row: 1 / span 2; }
+    .ticket-card-media .cover { height: 100%; max-height: none; aspect-ratio: auto; }
+    .ticket-card-state { top: auto; bottom: 6px; left: 6px; right: auto; padding: 2px 7px; font-size: .62rem; }
+    .ticket-card-date { top: 6px; left: 6px; width: 38px; }
+    .ticket-card-ribbon { display: none; }
+    .ticket-card-body { padding: 9px 12px 4px; }
+    .ticket-card h3 { min-height: 0; font-size: 1rem; }
+    .ticket-card-eyebrow { letter-spacing: .03em; }
+    .ticket-card-stub { padding: 6px 12px 9px; border-top: 0; }
+    .ticket-card-stub::before, .ticket-card-stub::after { display: none; }
+}
 
 /* Effects
    - A thin gold light runs round the card's edge while the pointer is on it.
