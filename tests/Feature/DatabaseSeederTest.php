@@ -6,10 +6,10 @@ use App\Models\Chapter;
 use App\Models\Event;
 use App\Models\Registration;
 use App\Models\User;
+use Database\Seeders\CoverPhotoSeeder;
 use Database\Seeders\DatabaseSeeder;
 use Database\Seeders\DemoAccountsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
@@ -72,7 +72,7 @@ class DatabaseSeederTest extends TestCase
     public function test_the_seeder_creates_over_a_thousand_consistent_records(): void
     {
         Storage::fake('local');
-        Http::fake(fn () => throw new ConnectionException('No internet in tests.'));
+        Http::preventStrayRequests();
 
         $this->seed(DatabaseSeeder::class);
         $this->assertDatabaseHas('users', [
@@ -99,28 +99,39 @@ class DatabaseSeederTest extends TestCase
             ->select('user_id', 'event_id')->groupBy('user_id', 'event_id')->havingRaw('count(*) > 1')->get()->count());
     }
 
-    public function test_the_seeder_adds_one_venue_photo_per_city_when_online(): void
+    public function test_the_seeder_adds_the_bundled_venue_photo_for_each_city_without_internet(): void
     {
         Storage::fake('local');
-        $photo = file_get_contents(base_path('tests/Fixtures/venue.jpg'));
-        Http::fake(['commons.wikimedia.org/*' => Http::response($photo, 200, ['Content-Type' => 'image/jpeg'])]);
+        Http::preventStrayRequests();
 
         $this->seed(DatabaseSeeder::class);
 
-        foreach (['Singapore', 'Rotterdam', 'Houston', 'Manila', 'Cebu City', 'Davao City', 'Baguio City'] as $city) {
+        foreach (array_keys(CoverPhotoSeeder::PHOTOS) as $city) {
             $events = Event::where('city', $city)->get();
             $this->assertNotEmpty($events, $city);
             $this->assertTrue($events->every(fn (Event $e) => $e->cover_path && str_contains($e->cover_credit, 'Wikimedia Commons')), $city);
             Storage::disk('local')->assertExists($events->first()->cover_path);
         }
-        Http::assertSentCount(7);
-        Http::assertSent(fn ($request) => str_contains($request->url(), 'Special:FilePath') && $request->hasHeader('User-Agent'));
+        Http::assertNothingSent();
+    }
+
+    public function test_the_cover_photo_seeder_keeps_covers_a_manager_uploaded(): void
+    {
+        Storage::fake('local');
+        $uploaded = Event::factory()->create(['city' => 'Houston', 'cover_path' => 'event-covers/9/hall.jpg', 'cover_credit' => 'Photo: Jane Cruz']);
+        $plain = Event::factory()->create(['city' => 'Houston']);
+
+        $this->seed(CoverPhotoSeeder::class);
+
+        $this->assertSame('event-covers/9/hall.jpg', $uploaded->fresh()->cover_path);
+        $this->assertSame('event-covers/demo/houston.jpg', $plain->fresh()->cover_path);
+        Storage::disk('local')->assertExists('event-covers/demo/houston.jpg');
     }
 
     public function test_the_south_east_asia_chapter_has_philippine_events_across_the_country(): void
     {
         Storage::fake('local');
-        Http::fake(fn () => throw new ConnectionException('No internet in tests.'));
+        Http::preventStrayRequests();
 
         $this->seed(DatabaseSeeder::class);
 
@@ -128,6 +139,5 @@ class DatabaseSeederTest extends TestCase
         $philippineCities = array_values(array_intersect($cities, ['Manila', 'Cebu City', 'Davao City', 'Baguio City']));
         $this->assertEqualsCanonicalizing(['Manila', 'Cebu City', 'Davao City', 'Baguio City'], $philippineCities);
         $this->assertContains('Singapore', $cities);
-        $this->assertSame(0, Event::whereNotNull('cover_path')->count(), 'offline seeding falls back to drawn covers');
     }
 }

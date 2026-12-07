@@ -21,7 +21,7 @@ class EventBrowseTest extends TestCase
 
         $this->get(route('events.index'))
             ->assertOk()
-            ->assertSeeInOrder(['Lisbon Trade Expo', 'Free', '37 of 40 seats left'])
+            ->assertSeeInOrder(['Lisbon Trade Expo', 'Free', '37 of 40 left'])
             ->assertDontSee('Hidden Draft Expo')
             ->assertDontSee('Finished Expo')
             ->assertViewHas('upcomingCount', 1);

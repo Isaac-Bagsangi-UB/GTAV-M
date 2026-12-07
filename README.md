@@ -80,10 +80,10 @@ Open http://127.0.0.1:8000. No `npm` build is needed: the interface uses the pla
 > and includes one event happening today, so the scanner always has something to scan. Seeding about 3,000 records
 > takes 20 to 40 seconds.
 >
-> **Venue photos:** the first time you seed with internet, the seeder downloads one free-licensed photo per city
-> from Wikimedia Commons (Singapore, Rotterdam, Houston, Manila, Cebu, Davao, Baguio) into
-> `storage/app/private/event-covers/demo`. Later reseeds reuse them, so they work offline. Without internet the
-> events show drawn gold covers instead. The photographer is credited under each photo on the event page.
+> **Venue photos:** one free-licensed Wikimedia Commons photo per city ships with the project in
+> `database/seeders/covers`, so seeding adds them with no internet. If your database was seeded before the
+> photos were added, run `php artisan db:seed --class=CoverPhotoSeeder` to add them; covers a manager uploaded
+> are kept. The photographer is credited under each photo on the event page.
 
 **Run the automated tests:**
 

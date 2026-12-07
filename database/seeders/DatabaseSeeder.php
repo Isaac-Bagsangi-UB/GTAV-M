@@ -11,10 +11,7 @@ use App\Services\RegistrationService;
 use Illuminate\Database\Eloquent\Factories\Sequence;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Str;
-use Throwable;
 
 /**
  * Demo data: 8 regional chapters, 5 roles, past and upcoming events with sub-events, plus a year
@@ -26,21 +23,6 @@ class DatabaseSeeder extends Seeder
     private int $organizerId;
 
     private int $gateStaffId;
-
-    /**
-     * One freely licensed Wikimedia Commons photo per city: file name and photographer.
-     *
-     * @var array<string, array{0: string, 1: string}>
-     */
-    private const COVER_PHOTOS = [
-        'Singapore' => ['1 Singapore skyline.jpg', 'chensiyuan'],
-        'Rotterdam' => ['Rotterdam-Skyline (cropped).jpg', 'acediscovery'],
-        'Houston' => ['George R. Brown Convention Center - Houston, Texas - DSC01321.JPG', 'Daderot'],
-        'Manila' => ['Manila Bay, Sunset, Philippines.jpg', 'Vyacheslav Argenberg'],
-        'Cebu City' => ['Cebu City skyline, CCLEX Bridge west pylon drone view (Cebu City; 01-21-2025).jpg', 'Patrickroque01'],
-        'Davao City' => ['Davao City skyline 02.jpg', 'Teemu Väisänen'],
-        'Baguio City' => ['Baguio Convention Center, July 2025 (1).jpg', 'Ralff Nestor Nacor'],
-    ];
 
     public function run(): void
     {
@@ -195,7 +177,7 @@ class DatabaseSeeder extends Seeder
         Event::whereDoesntHave('speakers')->orderBy('id')->get()->each(
             fn (Event $event) => $event->speakers()->attach($defaultSpeaker->id, ['topic' => 'Featured speaker'])
         );
-        $this->coverPhotos();
+        $this->call(CoverPhotoSeeder::class);
     }
 
     /**
@@ -257,59 +239,6 @@ class DatabaseSeeder extends Seeder
         ]);
         $this->fill($baguio, $attendees, 21, 0);
         $baguio->speakers()->attach($speakers[1]->id, ['topic' => 'From farm to green-bean buyer: grading and paperwork']);
-    }
-
-    /**
-     * Real venue and city photos from Wikimedia Commons, one per city, downloaded once and kept in
-     * storage/app/private/event-covers/demo so later reseeds need no internet. Without internet the
-     * events keep the drawn gold covers. Each photo's licence is on its Wikimedia Commons page.
-     */
-    private function coverPhotos(): void
-    {
-        $offline = false;
-
-        foreach (self::COVER_PHOTOS as $city => [$fileName, $photographer]) {
-            $path = 'event-covers/demo/'.Str::slug($city).'.jpg';
-
-            if (! Storage::disk('local')->exists($path)) {
-                $image = $offline ? null : $this->downloadPhoto($fileName, $offline);
-
-                if ($image === null) {
-                    continue;
-                }
-                Storage::disk('local')->put($path, $image);
-            }
-
-            Event::where('city', $city)->update([
-                'cover_path' => $path,
-                'cover_credit' => 'Photo: '.$photographer.' / Wikimedia Commons ('.$fileName.')',
-            ]);
-        }
-
-        if ($offline) {
-            $this->command?->warn('Could not download the venue photos (no internet, or HTTPS blocked), so events use the drawn covers. Run the seeder again online to add them.');
-        }
-    }
-
-    /** Fetches a 1280-pixel-wide copy of a Wikimedia Commons file. Returns null if it is unavailable. */
-    private function downloadPhoto(string $fileName, bool &$offline): ?string
-    {
-        try {
-            $response = Http::withUserAgent('GTAV-M demo seeder (Laravel school project)')
-                ->connectTimeout(5)
-                ->timeout(25)
-                ->get('https://commons.wikimedia.org/wiki/Special:FilePath/'.rawurlencode(str_replace(' ', '_', $fileName)), ['width' => 1280]);
-        } catch (Throwable) {
-            // No internet, a firewall, or a PHP install without HTTPS certificates: keep the drawn covers.
-            $offline = true;
-
-            return null;
-        }
-
-        $image = $response->successful() ? $response->body() : '';
-        $info = $image !== '' ? getimagesizefromstring($image) : false;
-
-        return $info && in_array($info[2], [IMAGETYPE_JPEG, IMAGETYPE_PNG, IMAGETYPE_WEBP], true) ? $image : null;
     }
 
     /**

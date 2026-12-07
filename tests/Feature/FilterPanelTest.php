@@ -40,13 +40,13 @@ class FilterPanelTest extends TestCase
             ->assertDontSee('data-collapse-below="768"', false);
     }
 
-    public function test_the_event_feed_keeps_search_and_when_above_the_folding_filters(): void
+    public function test_the_event_feed_puts_its_filter_bar_under_the_flagship_event(): void
     {
         $event = Event::factory()->create();
 
         $this->get(route('events.index'))
             ->assertOk()
-            ->assertSeeInOrder(['class="toolbar-search"', 'aria-label="When"', 'Show filters', 'Hide filters', 'aria-label="Type"', 'name="chapter"', 'name="open"', 'Flagship event'], false)
+            ->assertSeeInOrder(['Flagship event', 'class="toolbar-search"', 'aria-label="When"', 'Show filters', 'Hide filters', 'aria-label="Type"', 'name="chapter"', 'name="open"', 'class="ticket-grid"'], false)
             ->assertSee('data-remember="feed-filters"', false)
             ->assertDontSee('class="toolbar-more" open', false)
             ->assertDontSee('class="toolbar-count"', false);
