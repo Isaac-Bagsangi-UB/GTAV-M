@@ -93,6 +93,22 @@ class User extends Authenticatable
         return self::ROLES[$this->role] ?? ucfirst($this->role);
     }
 
+    /** Address of the profile picture, or null when the person shows their initials instead. */
+    public function photoUrl(): ?string
+    {
+        return $this->photo_path
+            ? route('profile.photo', ['v' => $this->updated_at?->timestamp])
+            : null;
+    }
+
+    /** One or two letters for the round badge shown when there is no profile picture. */
+    public function initials(): string
+    {
+        $letters = mb_substr((string) $this->first_name, 0, 1).mb_substr((string) $this->last_name, 0, 1);
+
+        return mb_strtoupper($letters !== '' ? $letters : mb_substr((string) $this->email, 0, 1));
+    }
+
     public function getNameAttribute(): string
     {
         return trim(($this->first_name ?? '').' '.($this->last_name ?? ''));

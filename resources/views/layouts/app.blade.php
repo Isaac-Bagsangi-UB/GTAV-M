@@ -35,7 +35,7 @@
     {{-- Fonts are self-hosted: no third-party request, and the two main faces start loading at once. --}}
     <link rel="preload" href="{{ asset('fonts/inter-latin.woff') }}" as="font" type="font/woff" crossorigin>
     <link rel="preload" href="{{ asset('fonts/cormorant-garamond-latin.woff') }}" as="font" type="font/woff" crossorigin>
-    <link rel="stylesheet" href="{{ asset('css/app.css') }}?v=47">
+    <link rel="stylesheet" href="{{ asset('css/app.css') }}?v=48">
     <script src="{{ asset('js/app.js') }}?v=18" defer></script>
     @stack('head')
 </head>
@@ -57,6 +57,18 @@
                      srcset="{{ asset('images/logo-nav-1x.webp') }} 1x, {{ asset('images/logo-nav.webp') }} 2x"
                      width="150" height="68" alt="GTAV-M home">
             </a>
+
+            {{-- The signed-in person, on the left beside the logo: their picture (or initials) opens their profile. --}}
+            @auth
+                <a @class(['nav-profile', 'active' => request()->routeIs('profile.*')]) href="{{ route('profile.edit') }}" title="My profile">
+                    @include('partials.avatar', ['user' => auth()->user(), 'size' => 'sm'])
+                    <span class="nav-profile-text">
+                        <strong>{{ auth()->user()->name }}</strong>
+                        <span>{{ auth()->user()->roleLabel() }}@if (auth()->user()->chapter) · {{ auth()->user()->chapter->code }}@endif</span>
+                    </span>
+                    <span class="sr-only">Open my profile</span>
+                </a>
+            @endauth
 
             <button class="nav-toggle" type="button" id="nav-toggle" aria-controls="nav-links" aria-expanded="false">
                 <span class="nav-toggle-bars" aria-hidden="true"></span>
@@ -101,10 +113,6 @@
                 @endforeach
 
                 @auth
-                    <div class="nav-user">
-                        <strong>{{ $me->name }}</strong>
-                        <span>{{ $me->roleLabel() }}@if ($me->chapter) · {{ $me->chapter->code }}@endif</span>
-                    </div>
                     <form method="POST" action="{{ route('logout') }}" data-no-loading>
                         @csrf
                         <button type="submit">Log out</button>
