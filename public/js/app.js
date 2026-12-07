@@ -25,6 +25,28 @@
     // Coming back with the browser's Back button restores a clean page.
     window.addEventListener('pageshow', stopProgress);
 
+    /* ---- Account menu beside the logo: closes on a click elsewhere or Escape, and opening it closes the mobile menu ---- */
+    var profile = document.querySelector('[data-nav-profile]');
+    if (profile) {
+        document.addEventListener('click', function (event) {
+            if (profile.open && !profile.contains(event.target)) profile.open = false;
+        });
+        document.addEventListener('keydown', function (event) {
+            if (event.key === 'Escape' && profile.open) {
+                profile.open = false;
+                profile.querySelector('summary').focus();
+            }
+        });
+        profile.addEventListener('toggle', function () {
+            var menu = document.getElementById('nav-links');
+            var menuToggle = document.getElementById('nav-toggle');
+            if (profile.open && menu && menu.classList.contains('is-open')) {
+                menu.classList.remove('is-open');
+                if (menuToggle) menuToggle.setAttribute('aria-expanded', 'false');
+            }
+        });
+    }
+
     /* ---- Mobile menu ---- */
     var toggle = document.getElementById('nav-toggle');
     var links = document.getElementById('nav-links');

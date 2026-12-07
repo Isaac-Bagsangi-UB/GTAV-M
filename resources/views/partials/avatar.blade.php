@@ -1,6 +1,6 @@
 {{--
-    A person's round profile picture, or their initials on gold when they have not added one.
-    Expects: $user. Optional: $size ('sm' for the menu bar, 'lg' for the profile page).
+    A person's round profile picture, or a person icon on gold when they have not added one.
+    Expects: $user. Optional: $size ('sm' for the menu bar, 'md' for the account menu, 'lg' for the profile page).
 --}}
 @php
     $size ??= 'sm';
@@ -10,6 +10,6 @@
     @if ($photo)
         <img src="{{ $photo }}" alt="" width="96" height="96" decoding="async">
     @else
-        {{ $user->initials() }}
+        @include('partials.icon', ['name' => 'user'])
     @endif
 </span>

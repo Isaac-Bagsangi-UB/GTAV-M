@@ -35,8 +35,8 @@
     {{-- Fonts are self-hosted: no third-party request, and the two main faces start loading at once. --}}
     <link rel="preload" href="{{ asset('fonts/inter-latin.woff') }}" as="font" type="font/woff" crossorigin>
     <link rel="preload" href="{{ asset('fonts/cormorant-garamond-latin.woff') }}" as="font" type="font/woff" crossorigin>
-    <link rel="stylesheet" href="{{ asset('css/app.css') }}?v=48">
-    <script src="{{ asset('js/app.js') }}?v=18" defer></script>
+    <link rel="stylesheet" href="{{ asset('css/app.css') }}?v=50">
+    <script src="{{ asset('js/app.js') }}?v=19" defer></script>
     @stack('head')
 </head>
 <body>
@@ -58,16 +58,31 @@
                      width="150" height="68" alt="GTAV-M home">
             </a>
 
-            {{-- The signed-in person, on the left beside the logo: their picture (or initials) opens their profile. --}}
+            {{-- The signed-in person, on the left beside the logo: a round photo (or person icon). It folds open to show who is
+                 signed in, with My profile and Log out; it closes again on a second click, a click elsewhere or Escape. --}}
             @auth
-                <a @class(['nav-profile', 'active' => request()->routeIs('profile.*')]) href="{{ route('profile.edit') }}" title="My profile">
-                    @include('partials.avatar', ['user' => auth()->user(), 'size' => 'sm'])
-                    <span class="nav-profile-text">
-                        <strong>{{ auth()->user()->name }}</strong>
-                        <span>{{ auth()->user()->roleLabel() }}@if (auth()->user()->chapter) · {{ auth()->user()->chapter->code }}@endif</span>
-                    </span>
-                    <span class="sr-only">Open my profile</span>
-                </a>
+                @php $me = auth()->user(); @endphp
+                <details class="nav-profile" data-nav-profile>
+                    <summary class="nav-profile-toggle" aria-label="Account menu for {{ $me->name }}">
+                        @include('partials.avatar', ['user' => $me, 'size' => 'sm'])
+                        @include('partials.icon', ['name' => 'chevron', 'class' => 'nav-profile-chevron'])
+                    </summary>
+                    <div class="nav-profile-panel">
+                        <div class="nav-profile-who">
+                            @include('partials.avatar', ['user' => $me, 'size' => 'md'])
+                            <div>
+                                <strong>{{ $me->name }}</strong>
+                                <span>{{ $me->roleLabel() }}@if ($me->chapter) · {{ $me->chapter->code }}@endif</span>
+                                <span>{{ $me->email }}</span>
+                            </div>
+                        </div>
+                        <a @class(['nav-profile-item', 'active' => request()->routeIs('profile.*')]) href="{{ route('profile.edit') }}">@include('partials.icon', ['name' => 'user'])My profile</a>
+                        <form method="POST" action="{{ route('logout') }}" data-no-loading>
+                            @csrf
+                            <button class="nav-profile-item" type="submit">@include('partials.icon', ['name' => 'logout'])Log out</button>
+                        </form>
+                    </div>
+                </details>
             @endauth
 
             <button class="nav-toggle" type="button" id="nav-toggle" aria-controls="nav-links" aria-expanded="false">
@@ -112,14 +127,9 @@
                     <a href="{{ route($routeName) }}" @class(['active' => $isCurrent]) @if ($isCurrent) aria-current="page" @endif>{{ $label }}</a>
                 @endforeach
 
-                @auth
-                    <form method="POST" action="{{ route('logout') }}" data-no-loading>
-                        @csrf
-                        <button type="submit">Log out</button>
-                    </form>
-                @else
+                @guest
                     <a class="nav-cta" href="{{ route('register') }}">Create account</a>
-                @endauth
+                @endguest
             </nav>
         </div>
     </header>
