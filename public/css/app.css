@@ -1251,8 +1251,8 @@ ul.plain li:last-child { border-bottom: 0; }
 }
 
 /* =====================================================================================================
-   Profile: the signed-in person sits on the left of the menu bar, beside the logo, as a round photo (or person
-   icon) that folds open into an account menu. The profile page changes the picture, details and password.
+   Profile: the signed-in person sits at the right end of the menu bar as a round photo (or person icon) that
+   folds open into an account menu. The profile page changes the picture, details and password.
    ===================================================================================================== */
 .avatar { display: inline-grid; place-items: center; flex: none; overflow: hidden; border-radius: 50%; background: var(--gold-gradient); color: #17130A;
     font-weight: 700; letter-spacing: .02em; box-shadow: 0 0 0 1px rgba(212, 175, 55, .45), 0 4px 14px rgba(0, 0, 0, .4); }
@@ -1264,9 +1264,8 @@ ul.plain li:last-child { border-bottom: 0; }
 .avatar .icon { width: 58%; height: 58%; stroke-width: 1.8; }
 .avatar-md { width: 52px; height: 52px; font-size: 1rem; }
 
-/* Account menu: a round photo beside the logo that folds open (a <details>, so it works without the script too). */
-.nav-bar:has(.nav-profile) .brand { margin-right: 0; }
-.nav-profile { position: relative; margin-right: auto; }
+/* Account menu: a round photo at the right end of the bar that folds open (a <details>, so it works without the script too). */
+.nav-profile { position: relative; flex: none; margin-left: 6px; padding-left: 12px; border-left: 1px solid var(--line); }
 .nav-profile-toggle { display: flex; align-items: center; gap: 4px; padding: 3px 8px 3px 3px; border: 1px solid var(--line); border-radius: 999px;
     list-style: none; cursor: pointer; color: var(--text-2); transition: border-color var(--ease), background var(--ease); }
 .nav-profile-toggle::-webkit-details-marker { display: none; }
@@ -1274,7 +1273,7 @@ ul.plain li:last-child { border-bottom: 0; }
 .nav-profile-toggle:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
 .nav-profile-chevron { width: 14px; height: 14px; transition: transform var(--ease); }
 .nav-profile[open] .nav-profile-chevron { transform: rotate(180deg); }
-.nav-profile-panel { position: absolute; top: calc(100% + 10px); left: 0; z-index: 60; width: min(300px, calc(100vw - 32px)); padding: 10px;
+.nav-profile-panel { position: absolute; top: calc(100% + 10px); right: 0; z-index: 60; width: min(300px, calc(100vw - 32px)); padding: 10px;
     border: 1px solid var(--line-strong); border-radius: 16px; background: rgba(18, 18, 18, .96); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
     box-shadow: 0 24px 48px rgba(0, 0, 0, .6); animation: profile-drop .18s ease-out; }
 @keyframes profile-drop { from { opacity: 0; transform: translateY(-6px); } }
@@ -1288,7 +1287,7 @@ ul.plain li:last-child { border-bottom: 0; }
 .nav-profile-item .icon { width: 17px; height: 17px; color: var(--gold); }
 .nav-profile-item:hover, .nav-profile-item.active { color: var(--text); background: rgba(212, 175, 55, .08); }
 @media (max-width: 559px) {
-    .nav-profile { position: static; }
+    .nav-profile { position: static; margin-left: 0; padding-left: 0; border-left: 0; }
     .nav-profile-panel { left: 12px; right: 12px; width: auto; top: calc(100% + 6px); }
     .nav-profile-toggle { padding-right: 6px; }
     .avatar-sm { width: 34px; height: 34px; }

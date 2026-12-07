@@ -19,13 +19,13 @@ class ProfileTest extends TestCase
         return UploadedFile::fake()->createWithContent($name, file_get_contents(base_path('tests/Fixtures/'.$name)));
     }
 
-    public function test_the_menu_bar_has_a_folding_account_menu_beside_the_logo(): void
+    public function test_the_menu_bar_ends_with_a_folding_account_menu(): void
     {
         $user = User::factory()->create(['first_name' => 'Jordan', 'last_name' => 'Reyes']);
 
         $this->actingAs($user)->get(route('events.index'))
             ->assertOk()
-            ->assertSeeInOrder(['class="brand"', '<details class="nav-profile"', 'aria-label="Account menu for Jordan Reyes"', 'class="avatar avatar-sm"', 'Jordan Reyes', 'href="'.route('profile.edit').'"', 'action="'.route('logout').'"', 'id="nav-links"'], false);
+            ->assertSeeInOrder(['class="brand"', 'id="nav-links"', 'Browse events', '<details class="nav-profile"', 'aria-label="Account menu for Jordan Reyes"', 'class="avatar avatar-sm"', 'Jordan Reyes', 'href="'.route('profile.edit').'"', 'action="'.route('logout').'"', '</header>'], false);
 
         $this->get(route('profile.edit'))->assertOk()->assertSee('My profile')->assertSee($user->email);
     }

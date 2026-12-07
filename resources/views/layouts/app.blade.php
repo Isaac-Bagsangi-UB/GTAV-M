@@ -35,7 +35,7 @@
     {{-- Fonts are self-hosted: no third-party request, and the two main faces start loading at once. --}}
     <link rel="preload" href="{{ asset('fonts/inter-latin.woff') }}" as="font" type="font/woff" crossorigin>
     <link rel="preload" href="{{ asset('fonts/cormorant-garamond-latin.woff') }}" as="font" type="font/woff" crossorigin>
-    <link rel="stylesheet" href="{{ asset('css/app.css') }}?v=50">
+    <link rel="stylesheet" href="{{ asset('css/app.css') }}?v=51">
     <script src="{{ asset('js/app.js') }}?v=19" defer></script>
     @stack('head')
 </head>
@@ -58,32 +58,6 @@
                      width="150" height="68" alt="GTAV-M home">
             </a>
 
-            {{-- The signed-in person, on the left beside the logo: a round photo (or person icon). It folds open to show who is
-                 signed in, with My profile and Log out; it closes again on a second click, a click elsewhere or Escape. --}}
-            @auth
-                @php $me = auth()->user(); @endphp
-                <details class="nav-profile" data-nav-profile>
-                    <summary class="nav-profile-toggle" aria-label="Account menu for {{ $me->name }}">
-                        @include('partials.avatar', ['user' => $me, 'size' => 'sm'])
-                        @include('partials.icon', ['name' => 'chevron', 'class' => 'nav-profile-chevron'])
-                    </summary>
-                    <div class="nav-profile-panel">
-                        <div class="nav-profile-who">
-                            @include('partials.avatar', ['user' => $me, 'size' => 'md'])
-                            <div>
-                                <strong>{{ $me->name }}</strong>
-                                <span>{{ $me->roleLabel() }}@if ($me->chapter) · {{ $me->chapter->code }}@endif</span>
-                                <span>{{ $me->email }}</span>
-                            </div>
-                        </div>
-                        <a @class(['nav-profile-item', 'active' => request()->routeIs('profile.*')]) href="{{ route('profile.edit') }}">@include('partials.icon', ['name' => 'user'])My profile</a>
-                        <form method="POST" action="{{ route('logout') }}" data-no-loading>
-                            @csrf
-                            <button class="nav-profile-item" type="submit">@include('partials.icon', ['name' => 'logout'])Log out</button>
-                        </form>
-                    </div>
-                </details>
-            @endauth
 
             <button class="nav-toggle" type="button" id="nav-toggle" aria-controls="nav-links" aria-expanded="false">
                 <span class="nav-toggle-bars" aria-hidden="true"></span>
@@ -131,6 +105,32 @@
                     <a class="nav-cta" href="{{ route('register') }}">Create account</a>
                 @endguest
             </nav>
+
+            {{-- The signed-in person, at the right end of the bar: a round photo (or person icon). It folds open to show who is
+                 signed in, with My profile and Log out; it closes again on a second click, a click elsewhere or Escape. --}}
+            @auth
+                <details class="nav-profile" data-nav-profile>
+                    <summary class="nav-profile-toggle" aria-label="Account menu for {{ $me->name }}">
+                        @include('partials.avatar', ['user' => $me, 'size' => 'sm'])
+                        @include('partials.icon', ['name' => 'chevron', 'class' => 'nav-profile-chevron'])
+                    </summary>
+                    <div class="nav-profile-panel">
+                        <div class="nav-profile-who">
+                            @include('partials.avatar', ['user' => $me, 'size' => 'md'])
+                            <div>
+                                <strong>{{ $me->name }}</strong>
+                                <span>{{ $me->roleLabel() }}@if ($me->chapter) · {{ $me->chapter->code }}@endif</span>
+                                <span>{{ $me->email }}</span>
+                            </div>
+                        </div>
+                        <a @class(['nav-profile-item', 'active' => request()->routeIs('profile.*')]) href="{{ route('profile.edit') }}">@include('partials.icon', ['name' => 'user'])My profile</a>
+                        <form method="POST" action="{{ route('logout') }}" data-no-loading>
+                            @csrf
+                            <button class="nav-profile-item" type="submit">@include('partials.icon', ['name' => 'logout'])Log out</button>
+                        </form>
+                    </div>
+                </details>
+            @endauth
         </div>
     </header>
 
