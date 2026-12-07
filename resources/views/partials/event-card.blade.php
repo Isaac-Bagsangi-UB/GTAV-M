@@ -49,14 +49,16 @@
                 <span>{{ $event->typeLabel() }}</span>
                 @if ($when)<span @class(['ticket-card-when', 'is-live' => $event->starts_at->isPast()])>@include('partials.icon', ['name' => 'clock']){{ $when }}</span>@endif
             </div>
-            <h3>{{ $event->title }}</h3>
+            <h3 title="{{ $event->title }}">{{ $event->title }}</h3>
             @if ($event->parent)
                 <p class="ticket-card-parent">Part of {{ $event->parent->title }}</p>
             @endif
+            @php $place = $event->venue.($event->city ? ', '.$event->city : ''); @endphp
+            {{-- One line per fact, so every card has the same shape; the full text shows on hover. --}}
             <ul class="ticket-card-meta">
                 <li class="meta">@include('partials.icon', ['name' => 'calendar'])<span>{{ $event->dateRange() }}</span></li>
-                <li class="meta">@include('partials.icon', ['name' => 'pin'])<span>{{ $event->venue }}@if ($event->city), {{ $event->city }}@endif</span></li>
-                <li class="meta">@include('partials.icon', ['name' => 'globe'])<span>{{ $event->chapter->name }}</span></li>
+                <li class="meta">@include('partials.icon', ['name' => 'pin'])<span title="{{ $place }}">{{ $place }}</span></li>
+                <li class="meta">@include('partials.icon', ['name' => 'globe'])<span title="{{ $event->chapter->name }}">{{ $event->chapter->name }}</span></li>
             </ul>
         </div>
 
@@ -66,7 +68,7 @@
                 <span class="price">{{ $event->priceLabel() }}</span>
             </div>
             <div class="ticket-card-seats">
-                <span class="ticket-card-label">{{ $urgency ?? number_format($seatsLeft).' of '.number_format($event->capacity).' seats left' }}</span>
+                <span class="ticket-card-label">{{ $urgency ?? number_format($seatsLeft).' of '.number_format($event->capacity).' left' }}</span>
                 <span class="meter {{ $fill >= 75 ? 'hot' : '' }}" role="img" aria-label="{{ $fill }}% of seats taken"><span style="width: {{ $fill }}%"></span></span>
             </div>
             <span class="ticket-card-go" aria-hidden="true">@include('partials.icon', ['name' => 'arrow'])</span>

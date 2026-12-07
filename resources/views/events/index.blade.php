@@ -27,61 +27,61 @@
     </div>
 
     <div class="feed-layout">
-        {{-- One bar above the cards: search and "when" are always in view; type, chapter and "open now" fold behind Show filters. --}}
-        <form class="toolbar feed-toolbar" method="GET" action="{{ route('events.index') }}" id="feed-filter-form" data-clean-query aria-label="Filter events">
-            <div class="toolbar-search">
-                @include('partials.icon', ['name' => 'search'])
-                <input type="search" name="q" value="{{ request('q') }}" placeholder="Search title, city or venue" aria-label="Search events">
-            </div>
-
-            <div class="pill-set toolbar-quick" role="group" aria-label="When">
-                <label class="pill"><input type="radio" name="when" value="" @checked(! $activeWindow) data-autosubmit><span>Any time</span></label>
-                @foreach (\App\Http\Controllers\EventBrowseController::WINDOWS as $value => [$label])
-                    <label class="pill"><input type="radio" name="when" value="{{ $value }}" @checked($activeWindow === $value) data-autosubmit><span>{{ $label }}</span></label>
-                @endforeach
-            </div>
-
-            @php $moreActive = count(array_filter([$activeType, $activeChapter, $onlyOpen])); @endphp
-            @component('partials.filter-more', ['active' => $moreActive, 'remember' => 'feed-filters'])
-                <div class="toolbar-field">
-                    <span class="toolbar-label">Type</span>
-                    <div class="pill-set" role="group" aria-label="Type">
-                        <label class="pill"><input type="radio" name="type" value="" @checked(! $activeType) data-autosubmit><span>All types</span></label>
-                        @foreach (\App\Models\Event::TYPES as $value => $label)
-                            <label class="pill"><input type="radio" name="type" value="{{ $value }}" @checked($activeType === $value) data-autosubmit><span>{{ $label }} <em>{{ $typeCounts[$value] ?? 0 }}</em></span></label>
-                        @endforeach
-                    </div>
-                </div>
-
-                <label class="toolbar-field">
-                    <span class="toolbar-label">Chapter</span>
-                    <select name="chapter" data-autosubmit>
-                        <option value="">All chapters ({{ $upcomingCount }})</option>
-                        @foreach ($chapters as $chapter)
-                            <option value="{{ $chapter->id }}" @selected($activeChapter?->id === $chapter->id)>{{ $chapter->name }} ({{ $chapterCounts[$chapter->id] ?? 0 }})</option>
-                        @endforeach
-                    </select>
-                </label>
-
-                <label class="switch">
-                    <input type="checkbox" name="open" value="1" @checked($onlyOpen) data-autosubmit>
-                    <span class="switch-track" aria-hidden="true"></span>
-                    <span>Only events I can register for now</span>
-                </label>
-
-                <div class="toolbar-actions">
-                    <button class="btn btn-primary btn-sm" type="submit">Apply</button>
-                    @if (count($chips))
-                        <a href="{{ route('events.index') }}">Clear all</a>
-                    @endif
-                </div>
-            @endcomponent
-        </form>
-
         <div class="feed-main">
             @if ($spotlight)
                 @include('partials.event-spotlight', ['event' => $spotlight])
             @endif
+
+            {{-- One bar under the flagship event and above the cards: search and "when" are always in view; type, chapter and "open now" fold behind Show filters. --}}
+            <form class="toolbar feed-toolbar" method="GET" action="{{ route('events.index') }}" id="feed-filter-form" data-clean-query aria-label="Filter events">
+                <div class="toolbar-search">
+                    @include('partials.icon', ['name' => 'search'])
+                    <input type="search" name="q" value="{{ request('q') }}" placeholder="Search title, city or venue" aria-label="Search events">
+                </div>
+
+                <div class="pill-set toolbar-quick" role="group" aria-label="When">
+                    <label class="pill"><input type="radio" name="when" value="" @checked(! $activeWindow) data-autosubmit><span>Any time</span></label>
+                    @foreach (\App\Http\Controllers\EventBrowseController::WINDOWS as $value => [$label])
+                        <label class="pill"><input type="radio" name="when" value="{{ $value }}" @checked($activeWindow === $value) data-autosubmit><span>{{ $label }}</span></label>
+                    @endforeach
+                </div>
+
+                @php $moreActive = count(array_filter([$activeType, $activeChapter, $onlyOpen])); @endphp
+                @component('partials.filter-more', ['active' => $moreActive, 'remember' => 'feed-filters'])
+                    <div class="toolbar-field">
+                        <span class="toolbar-label">Type</span>
+                        <div class="pill-set" role="group" aria-label="Type">
+                            <label class="pill"><input type="radio" name="type" value="" @checked(! $activeType) data-autosubmit><span>All types</span></label>
+                            @foreach (\App\Models\Event::TYPES as $value => $label)
+                                <label class="pill"><input type="radio" name="type" value="{{ $value }}" @checked($activeType === $value) data-autosubmit><span>{{ $label }} <em>{{ $typeCounts[$value] ?? 0 }}</em></span></label>
+                            @endforeach
+                        </div>
+                    </div>
+
+                    <label class="toolbar-field">
+                        <span class="toolbar-label">Chapter</span>
+                        <select name="chapter" data-autosubmit>
+                            <option value="">All chapters ({{ $upcomingCount }})</option>
+                            @foreach ($chapters as $chapter)
+                                <option value="{{ $chapter->id }}" @selected($activeChapter?->id === $chapter->id)>{{ $chapter->name }} ({{ $chapterCounts[$chapter->id] ?? 0 }})</option>
+                            @endforeach
+                        </select>
+                    </label>
+
+                    <label class="switch">
+                        <input type="checkbox" name="open" value="1" @checked($onlyOpen) data-autosubmit>
+                        <span class="switch-track" aria-hidden="true"></span>
+                        <span>Only events I can register for now</span>
+                    </label>
+
+                    <div class="toolbar-actions">
+                        <button class="btn btn-primary btn-sm" type="submit">Apply</button>
+                        @if (count($chips))
+                            <a href="{{ route('events.index') }}">Clear all</a>
+                        @endif
+                    </div>
+                @endcomponent
+            </form>
 
             <div class="feed-bar" role="status">
                 <span class="feed-bar-count">

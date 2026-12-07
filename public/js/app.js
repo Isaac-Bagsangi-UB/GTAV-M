@@ -253,8 +253,8 @@
                 var y = (event.clientY - box.top) / box.height;
                 card.style.setProperty('--mx', (x * 100).toFixed(1) + '%');
                 card.style.setProperty('--my', (y * 100).toFixed(1) + '%');
-                card.style.setProperty('--tilt-x', ((0.5 - y) * 5).toFixed(2) + 'deg');
-                card.style.setProperty('--tilt-y', ((x - 0.5) * 6).toFixed(2) + 'deg');
+                card.style.setProperty('--tilt-x', ((0.5 - y) * 3).toFixed(2) + 'deg');
+                card.style.setProperty('--tilt-y', ((x - 0.5) * 4).toFixed(2) + 'deg');
                 card.classList.add('is-tilting');
             });
             card.addEventListener('pointerleave', function () { card.classList.remove('is-tilting'); });
