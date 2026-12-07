@@ -4,70 +4,192 @@
 @section('noindex', '1')
 
 @php
-    $headings = ['upcoming' => 'Upcoming', 'past' => 'Past sessions'];
-    $empty = ['upcoming' => 'You have no upcoming sessions.', 'past' => 'You have no past sessions yet.'];
+    $me = auth()->user();
+    $headings = ['upcoming' => 'Upcoming sessions', 'past' => 'Past sessions', 'all' => 'All sessions'];
+    $groupTitles = ['upcoming' => 'Coming up', 'past' => 'Past sessions'];
+    $empty = ['upcoming' => 'No other upcoming sessions.', 'past' => 'You have no past sessions yet.'];
+    // "Dr. Helena Vos" is greeted as Helena: titles such as Dr. or Ms. are skipped.
+    $firstName = collect(explode(' ', $me->name))->first(fn ($word) => ! str_ends_with($word, '.')) ?? $me->name;
+    // The banner shows a different venue from the featured session below it when there is one.
+    $heroEvent = $schedule->get(1) ?? $next;
+    $narrowed = $filters['type'] || $filters['region'] || $filters['q'] !== '';
+
+    // Every pill and tile is a plain link that changes one filter and keeps the others ("upcoming" is the default, so it is left out).
+    $link = function (array $change) use ($filters): string {
+        $query = array_merge($filters, $change);
+        if ($query['show'] === 'upcoming') {
+            $query['show'] = null;
+        }
+
+        return route('speaker.sessions', array_filter($query, fn ($value) => $value !== null && $value !== ''));
+    };
+    $tiles = [
+        'all' => ['Total sessions', $totals['all'], 'chart'],
+        'upcoming' => ['Upcoming', $totals['upcoming'], 'calendar'],
+        'past' => ['Past', $totals['past'], 'clock'],
+    ];
 @endphp
 
 @section('content')
-    <div class="page-head feed-head">
-        <div>
-            <div class="eyebrow">{{ auth()->user()->company ?: 'Guest speaker' }}</div>
-            <h1>My sessions</h1>
-            <p class="feed-lead">
-                <strong>{{ $counts['upcoming'] }}</strong> upcoming, <strong>{{ $counts['past'] }}</strong> past
-                @if ($search !== '') matching your search @endif
-            </p>
-        </div>
-    </div>
-
     @if ($errors->any())
         <div class="flash flash-error" role="alert">{{ $errors->first() }}</div>
     @endif
 
-    {{-- Same filter bar as the event feed and My passes. --}}
-    <form class="toolbar" method="GET" action="{{ route('speaker.sessions') }}" data-clean-query aria-label="Filter my sessions">
-        <div class="toolbar-search">
-            @include('partials.icon', ['name' => 'search'])
-            <input type="search" name="q" value="{{ $search }}" placeholder="Search event, city or topic" aria-label="Search my sessions">
-        </div>
-        <div class="pill-set toolbar-quick" role="group" aria-label="Show">
-            @foreach (\App\Http\Controllers\Speaker\SessionController::SHOWS as $value => $label)
-                <label class="pill"><input type="radio" name="show" value="{{ $value === 'upcoming' ? '' : $value }}" @checked($show === $value) data-autosubmit><span>{{ $label }} <em>{{ $counts[$value] }}</em></span></label>
+    {{-- Welcome banner with the next session's venue, and the counts beside it (each count opens that list). --}}
+    <div class="ss-top">
+        <section class="ss-hero">
+            <div class="ss-hero-text">
+                <p class="eyebrow">Welcome back, {{ $firstName }}</p>
+                @if ($next)
+                    <h1>Your next session <span>awaits</span></h1>
+                @else
+                    <h1>Your speaking <span>sessions</span></h1>
+                @endif
+                <p class="ss-hero-lead">Share what you know, hand out your slides and collect your certificate, all in one place.</p>
+                <a class="btn btn-primary btn-sm" href="{{ route('events.index') }}">Browse events @include('partials.icon', ['name' => 'arrow'])</a>
+            </div>
+            @if ($heroEvent)
+                <div class="ss-hero-photo">
+                    @include('partials.event-cover', ['event' => $heroEvent, 'variant' => 'feature', 'eager' => true])
+                </div>
+            @endif
+        </section>
+
+        <nav class="ss-stats" aria-label="Show">
+            @foreach ($tiles as $key => [$label, $value, $icon])
+                <a @class(['ss-stat', 'is-active' => $filters['show'] === $key]) href="{{ $link(['show' => $key]) }}" @if ($filters['show'] === $key) aria-current="true" @endif>
+                    <span class="ss-stat-icon">@include('partials.icon', ['name' => $icon])</span>
+                    <strong>{{ $value }}</strong>
+                    <span>{{ $label }}</span>
+                </a>
+            @endforeach
+        </nav>
+    </div>
+
+    {{-- Section head: what is shown, the type pills and the search box. --}}
+    <div class="ss-head">
+        <h2>@include('partials.icon', ['name' => 'calendar']){{ $headings[$filters['show']] }}
+            <small>{{ $counts[$filters['show']] }}{{ $narrowed ? ' matching' : '' }}</small></h2>
+        <div class="ss-pills" role="group" aria-label="Event type">
+            <a @class(['ss-pill', 'is-active' => ! $filters['type']]) href="{{ $link(['type' => null]) }}">All</a>
+            @foreach ($types as $value => $label)
+                <a @class(['ss-pill', 'is-active' => $filters['type'] === $value]) href="{{ $link(['type' => $value]) }}">{{ Str::after($label, ' ') }}</a>
             @endforeach
         </div>
-        @if ($search !== '')
-            <a class="toolbar-clear" href="{{ route('speaker.sessions', array_filter(['show' => $show === 'upcoming' ? null : $show])) }}">Clear search</a>
-        @endif
-    </form>
+        <form class="ss-search" method="GET" action="{{ route('speaker.sessions') }}" role="search" data-clean-query>
+            @foreach (['show' => $filters['show'] === 'upcoming' ? null : $filters['show'], 'type' => $filters['type'], 'region' => $filters['region']] as $name => $value)
+                @if ($value)
+                    <input type="hidden" name="{{ $name }}" value="{{ $value }}">
+                @endif
+            @endforeach
+            @include('partials.icon', ['name' => 'search'])
+            <input type="search" name="q" value="{{ $filters['q'] }}" placeholder="Search event, city or topic" aria-label="Search my sessions">
+            @if ($filters['q'] !== '')
+                <a class="ss-search-clear" href="{{ $link(['q' => null]) }}" aria-label="Clear search">@include('partials.icon', ['name' => 'close'])</a>
+            @endif
+        </form>
+    </div>
 
-    @foreach ($groups as $key => $sessions)
-        @if ($show === 'all' && $sessions->isEmpty())
-            @continue
-        @endif
-        <section class="feed-month" aria-labelledby="sessions-{{ $key }}">
-            <h2 class="feed-month-title" id="sessions-{{ $key }}">
-                {{ $headings[$key] }}
-                <span>{{ $sessions->count() }} {{ Str::plural('session', $sessions->count()) }}</span>
-            </h2>
-            @if ($sessions->isEmpty())
+    {{-- The next session, as a wide banner. --}}
+    @if ($featured)
+        @php
+            $place = $featured->venue.($featured->city ? ', '.$featured->city : '');
+        @endphp
+        <article class="ss-featured">
+            <div class="ss-featured-text">
+                <span class="ss-badge">@include('partials.icon', ['name' => 'star'])Next up</span>
+                <h3><a href="{{ route('events.show', $featured) }}">{{ $featured->title }}</a></h3>
+                <ul class="ss-featured-meta">
+                    <li>@include('partials.icon', ['name' => 'calendar']){{ $featured->dateRange() }}</li>
+                    <li>@include('partials.icon', ['name' => 'pin']){{ $place }}</li>
+                    <li>@include('partials.icon', ['name' => 'users']){{ number_format($featured->confirmed_registrations_count) }} of {{ number_format($featured->capacity) }} registered</li>
+                </ul>
+                @if ($featured->pivot->topic)
+                    <p class="ss-featured-topic">@include('partials.icon', ['name' => 'mic'])Your talk: {{ $featured->pivot->topic }}</p>
+                @endif
+                <div class="ss-featured-actions">
+                    <a class="btn btn-sm" href="{{ route('events.show', $featured) }}">View details @include('partials.icon', ['name' => 'arrow'])</a>
+                    <a class="link-icon" href="{{ route('events.show', $featured) }}#materials">@include('partials.icon', ['name' => 'file'])Materials ({{ $featured->materials->count() }})</a>
+                </div>
+            </div>
+            <a class="ss-featured-photo" href="{{ route('events.show', $featured) }}" tabindex="-1" aria-hidden="true">
+                @include('partials.event-cover', ['event' => $featured, 'variant' => 'feature'])
+            </a>
+        </article>
+    @endif
+
+    <div class="ss-body">
+        <div class="ss-main">
+            <div class="ss-head ss-head-sub">
+                <h2>@include('partials.icon', ['name' => 'globe'])By region</h2>
+                <div class="ss-pills ss-pills-sm" role="group" aria-label="Region">
+                    <a @class(['ss-pill', 'is-active' => ! $filters['region']]) href="{{ $link(['region' => null]) }}">@include('partials.icon', ['name' => 'globe'])All regions</a>
+                    @foreach ($regions as $code => $name)
+                        <a @class(['ss-pill', 'is-active' => $filters['region'] === $code]) href="{{ $link(['region' => $code]) }}">{{ $name }}</a>
+                    @endforeach
+                </div>
+            </div>
+
+            @foreach ($groups as $key => $sessions)
+                @if ($filters['show'] === 'all' && $sessions->isEmpty())
+                    @continue
+                @endif
+                <section class="feed-month" aria-labelledby="sessions-{{ $key }}">
+                    @if ($filters['show'] === 'all' || $key === 'upcoming')
+                        <h2 class="feed-month-title" id="sessions-{{ $key }}">
+                            {{ $key === 'upcoming' && $featured ? 'More coming up' : $groupTitles[$key] }}
+                            <span>{{ $sessions->count() }} {{ Str::plural('session', $sessions->count()) }}</span>
+                        </h2>
+                    @else
+                        <h2 class="sr-only" id="sessions-{{ $key }}">{{ $groupTitles[$key] }}</h2>
+                    @endif
+                    @if ($sessions->isEmpty())
+                        <div class="empty">
+                            @include('partials.icon', ['name' => 'mic', 'class' => 'icon-lg'])
+                            {{ $narrowed ? 'No sessions match these filters.' : ($key === 'upcoming' && ! $featured ? 'You have no upcoming sessions.' : $empty[$key]) }}
+                        </div>
+                    @else
+                        <ol class="session-grid">
+                            @foreach ($sessions as $session)
+                                @include('partials.session-card', ['session' => $session])
+                            @endforeach
+                        </ol>
+                    @endif
+                </section>
+            @endforeach
+
+            @if ($filters['show'] === 'all' && $counts['all'] === 0)
                 <div class="empty">
                     @include('partials.icon', ['name' => 'mic', 'class' => 'icon-lg'])
-                    {{ $search !== '' ? 'No sessions match that search.' : $empty[$key] }}
+                    {{ $narrowed ? 'No sessions match these filters.' : 'You have not been assigned to any event yet. A chapter manager will add you to a session.' }}
                 </div>
+            @endif
+        </div>
+
+        {{-- The next few sessions in date order, whatever the filters. --}}
+        <aside class="ss-schedule" aria-labelledby="schedule-title">
+            <div class="ss-schedule-head">
+                <h2 id="schedule-title">@include('partials.icon', ['name' => 'calendar'])My schedule</h2>
+                <a class="link-icon" href="{{ route('speaker.sessions') }}">See all @include('partials.icon', ['name' => 'arrow'])</a>
+            </div>
+            @if ($schedule->isEmpty())
+                <p class="muted small">Nothing scheduled. New sessions show up here as soon as a chapter manager adds you.</p>
             @else
-                <ol class="session-grid">
-                    @foreach ($sessions as $session)
-                        @include('partials.session-card', ['session' => $session])
+                <ol class="ss-timeline">
+                    @foreach ($schedule as $item)
+                        <li>
+                            <a href="{{ route('events.show', $item) }}">
+                                <span class="ss-timeline-thumb">@include('partials.event-cover', ['event' => $item, 'variant' => 'thumb'])</span>
+                                <span class="ss-timeline-text">
+                                    <span class="ss-timeline-when">{{ $item->starts_at->format('M j') }} · {{ $item->starts_at->format('g:i A') }}</span>
+                                    <strong>{{ $item->title }}</strong>
+                                    <span class="ss-timeline-where">{{ $item->city ?: $item->venue }}</span>
+                                </span>
+                            </a>
+                        </li>
                     @endforeach
                 </ol>
             @endif
-        </section>
-    @endforeach
-
-    @if ($show === 'all' && $counts['all'] === 0)
-        <div class="empty">
-            @include('partials.icon', ['name' => 'mic', 'class' => 'icon-lg'])
-            {{ $search !== '' ? 'No sessions match that search.' : 'You have not been assigned to any event yet. A chapter manager will add you to a session.' }}
-        </div>
-    @endif
+        </aside>
+    </div>
 @endsection

@@ -22,18 +22,31 @@ class SessionController extends Controller
         'all' => 'All',
     ];
 
-    /** The speaker's sessions, upcoming first; a search box (event, city, venue or topic) narrows both groups. */
+    /**
+     * The speaker's sessions, upcoming first, laid out as a dashboard: a welcome banner with the counts, the next
+     * session featured, the rest as cards, and the coming schedule beside them. Type and region pills and a search box
+     * (event, city, venue or topic) narrow the cards; the pills only offer the types and regions the speaker has.
+     */
     public function index(Request $request): View
     {
         $show = array_key_exists((string) $request->query('show'), self::SHOWS) ? (string) $request->query('show') : 'upcoming';
         $search = trim((string) $request->query('q'));
         $needle = mb_strtolower($search);
 
-        $sessions = $request->user()->sessions()
+        $all = $request->user()->sessions()
             ->with(['chapter', 'materials'])
             ->withCount('confirmedRegistrations')
             ->orderBy('starts_at')
-            ->get()
+            ->get();
+
+        $types = $all->pluck('type')->unique()->sort()->mapWithKeys(fn (string $type) => [$type => Event::TYPES[$type] ?? ucfirst($type)])->all();
+        $regions = $all->pluck('chapter')->unique('id')->sortBy('name')->mapWithKeys(fn ($chapter) => [strtolower($chapter->code) => $chapter->name])->all();
+        $type = array_key_exists((string) $request->query('type'), $types) ? (string) $request->query('type') : null;
+        $region = array_key_exists((string) $request->query('region'), $regions) ? (string) $request->query('region') : null;
+
+        $sessions = $all
+            ->filter(fn (Event $e) => $type === null || $e->type === $type)
+            ->filter(fn (Event $e) => $region === null || strtolower($e->chapter->code) === $region)
             ->filter(fn (Event $e) => $needle === '' || str_contains(mb_strtolower(implode(' ', [
                 $e->title, $e->venue, $e->city, $e->pivot->topic,
             ])), $needle))
@@ -44,11 +57,30 @@ class SessionController extends Controller
             'past' => $sessions->filter(fn (Event $e) => $e->ends_at->isPast())->reverse()->values(),
         ];
 
+        // The next session gets the wide banner, so it is not repeated among the cards.
+        $featured = $show !== 'past' ? $groups['upcoming']->first() : null;
+        if ($featured) {
+            $groups['upcoming'] = $groups['upcoming']->slice(1)->values();
+        }
+
         return view('speaker.sessions', [
             'groups' => $show === 'all' ? $groups : [$show => $groups[$show]],
-            'counts' => array_map(fn ($group) => $group->count(), $groups) + ['all' => $sessions->count()],
-            'show' => $show,
-            'search' => $search,
+            'featured' => $featured,
+            'counts' => [
+                'upcoming' => $groups['upcoming']->count() + ($featured ? 1 : 0),
+                'past' => $groups['past']->count(),
+                'all' => $sessions->count(),
+            ],
+            'totals' => [
+                'all' => $all->count(),
+                'upcoming' => $all->filter(fn (Event $e) => $e->ends_at->isFuture())->count(),
+                'past' => $all->filter(fn (Event $e) => $e->ends_at->isPast())->count(),
+            ],
+            'schedule' => $all->filter(fn (Event $e) => $e->ends_at->isFuture())->take(5)->values(),
+            'next' => $all->first(fn (Event $e) => $e->ends_at->isFuture()),
+            'types' => $types,
+            'regions' => $regions,
+            'filters' => ['show' => $show, 'type' => $type, 'region' => $region, 'q' => $search],
         ]);
     }
 

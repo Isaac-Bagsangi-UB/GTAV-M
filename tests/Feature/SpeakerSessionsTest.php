@@ -18,19 +18,20 @@ class SpeakerSessionsTest extends TestCase
         parent::setUp();
 
         $this->speaker = User::factory()->speaker()->create();
-        $this->speaker->sessions()->attach(Event::factory()->create(['title' => 'Lisbon Trade Expo', 'city' => 'Lisbon']), ['topic' => 'Cold chain basics']);
-        $this->speaker->sessions()->attach(Event::factory()->create(['title' => 'Oslo Ports Summit', 'city' => 'Oslo']), ['topic' => 'Port automation']);
+        $this->speaker->sessions()->attach(Event::factory()->create(['title' => 'Lisbon Trade Expo', 'city' => 'Lisbon', 'starts_at' => now()->addDays(10), 'ends_at' => now()->addDays(11)]), ['topic' => 'Cold chain basics']);
+        $this->speaker->sessions()->attach(Event::factory()->create(['title' => 'Oslo Ports Summit', 'city' => 'Oslo', 'starts_at' => now()->addDays(20), 'ends_at' => now()->addDays(21)]), ['topic' => 'Port automation']);
         $this->speaker->sessions()->attach(Event::factory()->ended()->create(['title' => 'Past Customs Workshop']), ['topic' => 'Tariff updates']);
     }
 
-    public function test_upcoming_sessions_show_by_default_in_the_filter_bar_with_counts(): void
+    public function test_the_dashboard_greets_the_speaker_and_features_the_next_session(): void
     {
         $this->actingAs($this->speaker)->get(route('speaker.sessions'))
             ->assertOk()
-            ->assertSeeInOrder(['<form class="toolbar"', 'class="toolbar-search"', 'Upcoming <em>2</em>', 'Past <em>1</em>', 'All <em>3</em>', 'class="session-grid"'], false)
-            ->assertSeeInOrder(['Lisbon Trade Expo', 'Oslo Ports Summit'])
-            ->assertSee('Cold chain basics')
-            ->assertSee('Materials for attendees')
+            ->assertSee('Welcome back, '.explode(' ', $this->speaker->name)[0])
+            ->assertSeeInOrder(['class="ss-stats"', '3', 'Total sessions', '2', 'Upcoming', '1', 'Past'], false)
+            ->assertSeeInOrder(['class="ss-featured"', 'Next up', 'Lisbon Trade Expo', 'Your talk: Cold chain basics'], false)
+            ->assertSeeInOrder(['class="session-grid"', 'Oslo Ports Summit', 'Port automation', 'Materials for attendees'], false)
+            ->assertSeeInOrder(['class="ss-schedule"', 'My schedule', 'Lisbon Trade Expo', 'Oslo Ports Summit'], false)
             ->assertDontSee('Past Customs Workshop');
     }
 
@@ -40,21 +41,32 @@ class SpeakerSessionsTest extends TestCase
             ->assertOk()
             ->assertSee('Past Customs Workshop')
             ->assertSee('Certificate')
-            ->assertDontSee('Lisbon Trade Expo');
+            ->assertDontSee('class="ss-featured"', false)
+            ->assertDontSee('Cold chain basics');
     }
 
-    public function test_search_matches_the_topic_and_city(): void
+    public function test_type_region_and_search_narrow_the_cards(): void
     {
+        $oslo = $this->speaker->sessions()->where('title', 'Oslo Ports Summit')->first();
+        $oslo->update(['type' => 'summit']);
+        $this->speaker->sessions()->where('title', 'Lisbon Trade Expo')->first()->update(['type' => 'expo']);
+        $region = strtolower($oslo->chapter->code);
+
+        $this->actingAs($this->speaker)->get(route('speaker.sessions', ['type' => 'summit']))
+            ->assertOk()
+            ->assertSeeInOrder(['class="ss-featured"', 'Oslo Ports Summit'], false)
+            ->assertDontSee('Cold chain basics');
+
+        $this->actingAs($this->speaker)->get(route('speaker.sessions', ['show' => 'all', 'region' => $region]))
+            ->assertOk()
+            ->assertSee('Port automation')
+            ->assertDontSee('Cold chain basics');
+
         $this->actingAs($this->speaker)->get(route('speaker.sessions', ['q' => 'automation']))
             ->assertOk()
-            ->assertSee('Oslo Ports Summit')
-            ->assertDontSee('Lisbon Trade Expo')
-            ->assertSee('Clear search');
-
-        $this->actingAs($this->speaker)->get(route('speaker.sessions', ['show' => 'all', 'q' => 'lisbon']))
-            ->assertOk()
-            ->assertSee('Lisbon Trade Expo')
-            ->assertDontSee('Past Customs Workshop');
+            ->assertSee('Port automation')
+            ->assertDontSee('Cold chain basics')
+            ->assertSee('aria-label="Clear search"', false);
     }
 
     public function test_unknown_filter_values_fall_back_to_upcoming(): void

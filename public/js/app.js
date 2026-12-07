@@ -66,8 +66,11 @@
                 toggle.focus();
             }
         });
-        // Widening the window past the xl breakpoint shows the full bar, so reset the menu.
-        var fullBar = window.matchMedia('(min-width: 1280px)');
+        // Signed in, the menu is a sidebar drawer: a tap on the dimmed page behind it closes it.
+        var scrim = document.querySelector('[data-nav-scrim]');
+        if (scrim) scrim.addEventListener('click', closeMenu);
+        // Widening the window past the breakpoint shows the full bar (or the fixed sidebar), so reset the menu.
+        var fullBar = window.matchMedia(links.getAttribute('data-wide') || '(min-width: 1280px)');
         if (fullBar.addEventListener) fullBar.addEventListener('change', function (event) {
             if (event.matches) closeMenu();
         });

@@ -128,7 +128,7 @@ class EventBrowseTest extends TestCase
             $menu = str($this->get(route('events.index'))->assertOk()->getContent())->between('aria-label="Main"', '</nav>');
 
             $this->assertMatchesRegularExpression(
-                '#<a href="'.preg_quote(route('events.index'), '#').'"\s+class="active"\s+aria-current="page"\s*>Browse events</a>#',
+                '#<a href="'.preg_quote(route('events.index'), '#').'"\s+class="(sidebar-link )?active"\s+aria-current="page"\s*>.*?Browse events(</span>)?\s*</a>#s',
                 (string) $menu,
                 "The {$role} menu has no current Browse events link."
             );

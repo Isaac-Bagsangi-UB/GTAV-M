@@ -19,13 +19,15 @@ class ProfileTest extends TestCase
         return UploadedFile::fake()->createWithContent($name, file_get_contents(base_path('tests/Fixtures/'.$name)));
     }
 
-    public function test_the_menu_bar_ends_with_a_folding_account_menu(): void
+    public function test_signed_in_pages_have_a_sidebar_menu_and_a_folding_account_menu(): void
     {
         $user = User::factory()->create(['first_name' => 'Jordan', 'last_name' => 'Reyes']);
 
         $this->actingAs($user)->get(route('events.index'))
             ->assertOk()
-            ->assertSeeInOrder(['class="brand"', 'id="nav-links"', 'Browse events', '<details class="nav-profile"', 'aria-label="Account menu for Jordan Reyes"', 'class="avatar avatar-sm"', 'Jordan Reyes', 'href="'.route('profile.edit').'"', 'action="'.route('logout').'"', '</header>'], false);
+            ->assertSee('<body class="has-sidebar">', false)
+            ->assertSeeInOrder(['<aside class="sidebar" id="nav-links"', 'My GTAV-M', 'My passes', 'Discover', 'Browse events', 'Need a hand?', '</aside>',
+                'class="brand"', 'id="nav-toggle"', '<details class="nav-profile"', 'aria-label="Account menu for Jordan Reyes"', 'class="avatar avatar-sm"', 'Jordan Reyes', 'href="'.route('profile.edit').'"', 'action="'.route('logout').'"', '</header>'], false);
 
         $this->get(route('profile.edit'))->assertOk()->assertSee('My profile')->assertSee($user->email);
     }
@@ -131,5 +133,13 @@ class ProfileTest extends TestCase
         $this->actingAs($owner)->post(route('profile.photo.update'), ['photo' => $this->picture('venue-small.jpg')]);
 
         $this->actingAs(User::factory()->create())->get(route('profile.photo'))->assertNotFound();
+    }
+
+    public function test_guests_keep_the_top_menu_bar(): void
+    {
+        $this->get(route('events.index'))
+            ->assertOk()
+            ->assertDontSee('class="sidebar"', false)
+            ->assertSeeInOrder(['class="brand"', '<nav class="nav-links" id="nav-links"', 'Browse events', 'Log in', 'Create account', '</header>'], false);
     }
 }
