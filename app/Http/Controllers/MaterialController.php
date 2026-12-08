@@ -29,7 +29,7 @@ class MaterialController extends Controller
         Gate::authorize('upload-materials', $event);
 
         if ($event->isReadOnly()) {
-            return back()->with('error', 'This event is archived and read-only.');
+            return back()->with('error', $event->readOnlyReason());
         }
 
         $data = $request->validate([
@@ -56,7 +56,7 @@ class MaterialController extends Controller
         Gate::authorize('upload-materials', $material->event);
 
         if ($material->event->isReadOnly()) {
-            return back()->with('error', 'This event is archived and read-only.');
+            return back()->with('error', $material->event->readOnlyReason());
         }
 
         Storage::disk('local')->delete($material->path);

@@ -37,8 +37,13 @@ class EventController extends Controller
         return view('manage.events.index', ['events' => $events]);
     }
 
-    public function create(Request $request): View
+    public function create(Request $request): View|RedirectResponse
     {
+        $ownChapter = $request->user()->isAdmin() ? null : $request->user()->chapter;
+        if ($blocker = $ownChapter?->newWorkBlocker()) {
+            return redirect()->route('manage.events.index')->with('error', $blocker);
+        }
+
         $event = new Event([
             'status' => 'draft',
             'type' => 'expo',
@@ -288,7 +293,10 @@ class EventController extends Controller
 
         return [
             'event' => $event,
-            'chapters' => $user->isAdmin() ? Chapter::orderBy('name')->get() : collect(),
+            // New events go to active chapters only; an event keeps showing the chapter it is already in.
+            'chapters' => $user->isAdmin()
+                ? Chapter::query()->where(fn ($q) => $q->where('status', Chapter::ACTIVE)->orWhere('id', $event->chapter_id))->orderBy('name')->get()
+                : collect(),
             // Only top-level events can have sub-events.
             'parents' => Event::whereNull('parent_id')
                 ->when($chapterId, fn ($q) => $q->where('chapter_id', $chapterId))
@@ -326,6 +334,14 @@ class EventController extends Controller
             $data['chapter_id'] = $this->scopeChapterId($request);
         }
         $data['chapter_id'] = (int) $data['chapter_id'];
+
+        // Creating an event, or moving one into a chapter, is new work: only an active chapter takes it on.
+        if (! $event || $event->chapter_id !== $data['chapter_id']) {
+            $blocker = Chapter::find($data['chapter_id'])?->newWorkBlocker();
+            if ($blocker) {
+                throw ValidationException::withMessages(['chapter_id' => $blocker]);
+            }
+        }
         $data['parent_id'] = ! empty($data['parent_id']) ? (int) $data['parent_id'] : null;
 
         if ($data['parent_id']) {

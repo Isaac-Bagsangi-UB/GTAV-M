@@ -22,7 +22,11 @@ class EventStaffController extends Controller
         Gate::authorize('manage-event', $event);
 
         if ($event->isReadOnly()) {
-            return back()->with('error', 'This event is archived and read-only.');
+            return back()->with('error', $event->readOnlyReason());
+        }
+
+        if ($blocker = $event->chapter->newWorkBlocker()) {
+            return back()->with('error', $blocker);
         }
 
         // Only active gate staff of the event's own chapter can be assigned.
@@ -47,7 +51,7 @@ class EventStaffController extends Controller
         Gate::authorize('manage-event', $event);
 
         if ($event->isReadOnly()) {
-            return back()->with('error', 'This event is archived and read-only.');
+            return back()->with('error', $event->readOnlyReason());
         }
 
         $event->staff()->detach($user->id);

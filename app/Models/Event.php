@@ -347,9 +347,17 @@ class Event extends Model
     }
 
     /** Archived events are kept for reporting only: nothing about them, their speakers or files can change. */
+    /** Archived events, and every event of an archived chapter, are kept as they are for the record. */
     public function isReadOnly(): bool
     {
-        return $this->archived_at !== null;
+        return $this->archived_at !== null || $this->chapter?->isArchived();
+    }
+
+    public function readOnlyReason(): string
+    {
+        return $this->archived_at !== null
+            ? 'This event is archived and read-only.'
+            : 'This event belongs to an archived chapter and is read-only.';
     }
 
     public function typeLabel(): string

@@ -116,7 +116,11 @@ Route::middleware('auth')->group(function () {
 
     // Global Event Administrators only
     Route::middleware('role:admin')->prefix('admin')->name('admin.')->group(function () {
-        Route::resource('chapters', ChapterController::class)->except('show');
+        Route::post('/chapters/{chapter}/status/{action}', [ChapterController::class, 'transition'])
+            ->whereIn('action', ['deactivate', 'reactivate', 'archive', 'restore'])
+            ->name('chapters.transition');
+        Route::post('/chapters/{chapter}/managers', [ChapterController::class, 'storeManager'])->name('chapters.managers.store');
+        Route::resource('chapters', ChapterController::class);
         Route::resource('users', UserController::class)->except(['show', 'destroy']);
         Route::patch('/users/{user}/deactivate', [UserController::class, 'deactivate'])->name('users.deactivate');
         Route::patch('/users/{user}/reactivate', [UserController::class, 'reactivate'])->name('users.reactivate');

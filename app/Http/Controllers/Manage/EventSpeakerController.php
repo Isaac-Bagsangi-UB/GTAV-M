@@ -18,7 +18,11 @@ class EventSpeakerController extends Controller
         Gate::authorize('manage-event', $event);
 
         if ($event->isReadOnly()) {
-            return back()->with('error', 'This event is archived and read-only.');
+            return back()->with('error', $event->readOnlyReason());
+        }
+
+        if ($blocker = $event->chapter->newWorkBlocker()) {
+            return back()->with('error', $blocker);
         }
 
         $data = $request->validate([
@@ -38,7 +42,7 @@ class EventSpeakerController extends Controller
         Gate::authorize('manage-event', $event);
 
         if ($event->isReadOnly()) {
-            return back()->with('error', 'This event is archived and read-only.');
+            return back()->with('error', $event->readOnlyReason());
         }
 
         $event->speakers()->detach($user->id);

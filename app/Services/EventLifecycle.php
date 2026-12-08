@@ -55,6 +55,10 @@ class EventLifecycle
     /** Why the event cannot be edited at all right now, or null when it can. */
     public function editBlocker(Event $event): ?string
     {
+        if ($event->chapter?->isArchived()) {
+            return 'This event belongs to an archived chapter. It is kept read-only for the record.';
+        }
+
         return match ($event->phase()) {
             'archived' => 'This event is archived. It is kept read-only for reporting.',
             'cancelled' => 'This event was cancelled. Its details are kept as they were for the record.',
@@ -108,6 +112,7 @@ class EventLifecycle
         return [
             $item('Title, type and description', filled($event->title) && array_key_exists((string) $event->type, Event::TYPES) && filled($event->description), 'Add a description so attendees know what to expect.'),
             $item('Chapter assigned', $event->chapter_id !== null, 'Choose the chapter that runs the event.'),
+            $item('Chapter is active', (bool) $event->chapter?->isActive(), 'An inactive or archived chapter cannot publish events. An administrator can reactivate it.'),
             $item('Venue and city', filled($event->venue) && filled($event->city), 'Add the city as well as the venue.'),
             $item('Starts in the future and ends after it starts', $event->starts_at?->isFuture() && $event->ends_at?->gt($event->starts_at), 'Set a start date in the future and an end after it.'),
             $item('Registration opens before the cutoff', $event->registration_opens_at?->lt($event->registration_closes_at), 'Registration must open before it closes.'),
@@ -154,6 +159,10 @@ class EventLifecycle
     {
         $phase = $event->phase();
         $label = mb_strtolower(Event::PHASES[$phase]);
+
+        if ($event->chapter?->isArchived()) {
+            return 'This event belongs to an archived chapter and is read-only.';
+        }
 
         return match ($action) {
             'publish' => match (true) {

@@ -31,6 +31,15 @@
         </div>
     @endif
 
+    @if ($chapters->isEmpty())
+        @error('chapter_id')
+            <div class="notice notice-danger" role="alert">
+                @include('partials.icon', ['name' => 'alert'])
+                <div><strong>{{ $message }}</strong></div>
+            </div>
+        @enderror
+    @endif
+
     <form class="card" method="POST" action="{{ $event->exists ? route('manage.events.update', $event) : route('manage.events.store') }}" enctype="multipart/form-data">
         @csrf
         @if ($event->exists)

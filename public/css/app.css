@@ -2431,3 +2431,36 @@ input:disabled, select:disabled, textarea:disabled { opacity: .55; cursor: not-a
 .ticket-card-state.state-cancelled { color: var(--red); }
 .ticket-card.is-cancelled .ticket-card-media .cover { filter: grayscale(.7) brightness(.8); }
 .ticket-card.is-cancelled h3 { text-decoration: line-through; text-decoration-color: rgba(240, 138, 128, .6); }
+
+/* Chapters: status badges, overview page and dependency summary */
+.badge-chapter-active { background: var(--green-bg); color: var(--green); border-color: rgba(111, 207, 151, .28); }
+.badge-chapter-inactive { background: rgba(232, 166, 90, .1); color: #E8A65A; border-color: rgba(232, 166, 90, .3); }
+.badge-chapter-archived { color: var(--text-3); border-style: dashed; }
+.chapters-table th, .chapters-table td { padding-left: 12px; padding-right: 12px; }
+.chapters-table th:first-child, .chapters-table td:first-child { padding-left: 20px; }
+.chapters-table th { letter-spacing: .1em; }
+.chapters-table .row-actions { flex-wrap: nowrap; }
+.chapters-table tr.is-deactivated td { opacity: .7; }
+.chapters-table tr.is-deactivated td:last-child { opacity: 1; }
+.chapters-table td a strong { color: var(--text); white-space: nowrap; }
+.chapters-table td a:hover strong { color: var(--gold-soft); }
+.chapter-head-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 14px; margin-top: 8px; font-size: .9rem; }
+.chapter-metrics .al-stat:hover { transform: none; border-color: var(--line); }
+.chapter-records { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 24px; margin: 0 0 18px; }
+.chapter-records > div { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--hairline); }
+.chapter-records dt { font-size: .84rem; color: var(--text-2); }
+.chapter-records dd { margin: 0; font-weight: 600; color: var(--text); font-variant-numeric: tabular-nums; }
+.chapter-person { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; border-top: 1px solid var(--hairline); }
+.ua-card-head + .chapter-person { border-top: 0; padding-top: 0; }
+.chapter-person > div { min-width: 0; }
+.chapter-person a strong { color: var(--text); }
+.chapter-person a:hover strong { color: var(--gold-soft); }
+.chapter-assign { margin-top: 18px; padding-top: 18px; border-top: 1px solid var(--hairline); }
+.chapter-warning { display: flex; align-items: flex-start; gap: 6px; margin-top: 6px !important; }
+.chapter-warning .icon { width: 14px; height: 14px; flex: none; margin-top: 2px; color: #E8A65A; }
+.chapter-action-danger { margin-top: 6px; border-top-color: rgba(240, 138, 128, .25); }
+.chapter-blockers { margin: 6px 0 0; padding-left: 18px; }
+#confirm-message { white-space: pre-line; }
+@media (max-width: 900px) {
+    .chapter-records { grid-template-columns: minmax(0, 1fr); }
+}

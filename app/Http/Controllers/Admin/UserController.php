@@ -8,6 +8,7 @@ use App\Models\Chapter;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -57,7 +58,7 @@ class UserController extends Controller
     {
         return view('admin.users.form', [
             'user' => new User(['role' => User::ROLE_MANAGER]),
-            'chapters' => Chapter::orderBy('name')->get(),
+            'chapters' => $this->assignableChapters(),
         ]);
     }
 
@@ -69,7 +70,7 @@ class UserController extends Controller
             'last_name' => ['required', 'string', 'max:120'],
             'email' => ['required', 'email', 'max:255', Rule::unique('users', 'email')],
             ...$this->accessRules($request),
-        ]);
+        ], $this->accessMessages());
 
         $user = User::create($this->withChapterRule($data) + ['password' => Str::random(40)]);
         Password::sendResetLink(['email' => $user->email]);
@@ -83,14 +84,14 @@ class UserController extends Controller
     {
         return view('admin.users.form', [
             'user' => $user,
-            'chapters' => Chapter::orderBy('name')->get(),
+            'chapters' => $this->assignableChapters($user),
         ]);
     }
 
     /** Only the role and chapter can be changed here; everything else is the account holder's. */
     public function update(Request $request, User $user): RedirectResponse
     {
-        $data = $this->withChapterRule($request->validate($this->accessRules($request)));
+        $data = $this->withChapterRule($request->validate($this->accessRules($request, $user), $this->accessMessages()));
 
         if ($user->is($request->user()) && $data['role'] !== User::ROLE_ADMIN) {
             return back()->withInput()->with('error', 'You cannot remove your own administrator role.');
@@ -166,15 +167,37 @@ class UserController extends Controller
      *
      * @return array<string, array<int, mixed>>
      */
-    private function accessRules(Request $request): array
+    private function accessRules(Request $request, ?User $user = null): array
     {
         return [
             'role' => ['required', Rule::in(array_keys(User::ROLES))],
             'chapter_id' => [
                 Rule::requiredIf(in_array($request->input('role'), User::CHAPTER_ROLES, true)),
-                'nullable', 'integer', 'exists:chapters,id',
+                'nullable', 'integer',
+                // Inactive and archived chapters take on no new accounts; someone already there may stay.
+                Rule::exists('chapters', 'id')->where(fn ($q) => $q->where('status', Chapter::ACTIVE)
+                    ->when($user?->chapter_id, fn ($q) => $q->orWhere('id', $user->chapter_id))),
             ],
         ];
+    }
+
+    /** @return array<string, string> */
+    private function accessMessages(): array
+    {
+        return ['chapter_id.exists' => 'Choose an active chapter. Inactive and archived chapters take on no new accounts.'];
+    }
+
+    /**
+     * Chapters an account can be assigned to: active ones, plus the one it is already in.
+     *
+     * @return Collection<int, Chapter>
+     */
+    private function assignableChapters(?User $user = null): Collection
+    {
+        return Chapter::query()
+            ->where(fn ($q) => $q->where('status', Chapter::ACTIVE)->when($user?->chapter_id, fn ($q) => $q->orWhere('id', $user->chapter_id)))
+            ->orderBy('name')
+            ->get();
     }
 
     /**
