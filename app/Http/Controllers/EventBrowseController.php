@@ -14,14 +14,18 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
-/** Public catalog of published events. */
+/**
+ * Public event discovery, open to guests. Every query starts from Event::visibleToPublic(), so drafts,
+ * unpublished and archived events never appear in listings, counts, filters, search or pagination.
+ */
 class EventBrowseController extends Controller
 {
-    /** Time windows for the "When" filter: key => [label, days ahead]. */
+    /** Time windows for the "When" filter: key => [label, days ahead]. "past" lists finished events instead. */
     public const WINDOWS = [
         'week' => ['Next 7 days', 7],
         'month' => ['Next 30 days', 30],
         'quarter' => ['Next 3 months', 90],
+        'past' => ['Past events', 0],
     ];
 
     /**
@@ -34,10 +38,12 @@ class EventBrowseController extends Controller
         $window = array_key_exists((string) $request->input('when'), self::WINDOWS) ? $request->input('when') : null;
         $onlyOpen = $request->boolean('open');
 
-        $events = $this->upcoming()
+        $past = $window === 'past';
+
+        $events = ($past ? $this->past() : $this->upcoming())
             ->when($request->filled('chapter'), fn ($q) => $q->where('chapter_id', $request->integer('chapter')))
             ->when($type, fn ($q) => $q->where('type', $type))
-            ->when($window, fn ($q) => $q->where('starts_at', '<=', now()->addDays(self::WINDOWS[$window][1])))
+            ->when($window && ! $past, fn ($q) => $q->where('starts_at', '<=', now()->addDays(self::WINDOWS[$window][1])))
             ->when($onlyOpen, fn ($q) => $this->scopeOpenForRegistration($q))
             ->when($request->filled('q'), function ($q) use ($request) {
                 $term = '%'.$request->input('q').'%';
@@ -45,7 +51,7 @@ class EventBrowseController extends Controller
             })
             ->with(['chapter', 'parent'])
             ->withCount('confirmedRegistrations')
-            ->orderBy('starts_at')
+            ->orderBy('starts_at', $past ? 'desc' : 'asc')
             ->paginate(12)
             ->withQueryString();
 
@@ -56,6 +62,7 @@ class EventBrowseController extends Controller
             'typeCounts' => $this->upcoming()->selectRaw('type, count(*) as total')->groupBy('type')->pluck('total', 'type'),
             'upcomingCount' => $this->upcoming()->count(),
             'openCount' => $this->scopeOpenForRegistration($this->upcoming())->count(),
+            'historyEnabled' => config('events.public_history_days') > 0,
             'activeType' => $type,
             'activeWindow' => $window,
             'onlyOpen' => $onlyOpen,
@@ -65,16 +72,30 @@ class EventBrowseController extends Controller
         ]);
     }
 
-    /** Published events that have not ended yet. */
+    /** Public events that have not ended yet, including announced cancellations (shown with their notice). */
     private function upcoming(): Builder
     {
-        return Event::published()->where('ends_at', '>=', now());
+        return Event::visibleToPublic()->where('ends_at', '>=', now());
     }
 
-    /** Same rule as Event::registrationState() === 'open', in SQL: inside the registration window with seats left. */
+    /** Finished public events, as far back as the public history setting allows (none when it is 0). */
+    private function past(): Builder
+    {
+        $days = (int) config('events.public_history_days');
+
+        return Event::visibleToPublic()
+            ->where('ends_at', '<', now())
+            ->where('ends_at', '>=', now()->subDays(max(0, $days)))
+            ->when($days <= 0, fn ($q) => $q->whereRaw('1 = 0'));
+    }
+
+    /** Same rule as Event::registrationState() === 'open', in SQL: published, inside the registration window, not closed early, not started, with seats left. */
     private function scopeOpenForRegistration(Builder $query): Builder
     {
         return $query
+            ->where('events.status', 'published')
+            ->whereNull('registration_closed_at')
+            ->where('starts_at', '>', now())
             ->where('registration_opens_at', '<=', now())
             ->where('registration_closes_at', '>=', now())
             ->whereRaw('capacity > (select count(*) from registrations where registrations.event_id = events.id and registrations.status = ?)', [Registration::CONFIRMED]);
@@ -115,20 +136,23 @@ class EventBrowseController extends Controller
     {
         $user = $request->user();
 
-        // Drafts and cancelled events are only visible to the people who manage them.
-        abort_unless(
-            $event->status === 'published' || ($user && Gate::forUser($user)->allows('manage-event', $event)),
-            404
-        );
+        // Public events for everyone; drafts, unpublished and archived events only for the people linked to them.
+        // Anyone else gets a plain 404, so the address does not even reveal that the event exists.
+        abort_unless(Gate::forUser($user)->allows('view-event', $event), 404);
 
         $event->load([
             'chapter',
             'parent',
             'organizer:id,first_name,last_name,company,role',
             'speakers:id,first_name,last_name,company',
-            'staff:id,first_name,last_name,company,role',
-            'children' => fn ($q) => $q->where('status', 'published')->withCount('confirmedRegistrations'),
+            'children' => fn ($q) => $q->visibleToPublic()->withCount('confirmedRegistrations'),
         ])->loadCount('confirmedRegistrations');
+
+        // The gate roster is operational information: only for the event's managers and the staff themselves.
+        $canSeeStaff = $user && (Gate::forUser($user)->allows('manage-event', $event) || $event->staff()->whereKey($user->id)->exists());
+        if ($canSeeStaff) {
+            $event->load('staff:id,first_name,last_name,company,role');
+        }
 
         $canAccessMaterials = $user && Gate::forUser($user)->allows('access-materials', $event);
 
@@ -136,6 +160,7 @@ class EventBrowseController extends Controller
             'event' => $event,
             'registration' => $user?->registrations()->where('event_id', $event->id)->first(),
             'canAccessMaterials' => $canAccessMaterials,
+            'canSeeStaff' => $canSeeStaff,
             'materials' => $canAccessMaterials ? $event->materials()->get() : collect(),
             'materialCount' => $event->materials()->count(),
             'structuredData' => $this->structuredData($event),
@@ -147,15 +172,12 @@ class EventBrowseController extends Controller
     {
         $user = $request->user();
 
-        abort_unless(
-            $event->status === 'published' || ($user && Gate::forUser($user)->allows('manage-event', $event)),
-            404
-        );
+        abort_unless(Gate::forUser($user)->allows('view-event', $event), 404);
         abort_unless($event->cover_path && Storage::disk('local')->exists($event->cover_path), 404);
 
         return Storage::disk('local')->response($event->cover_path, null, [
             // The URL carries a version number, so browsers may keep the image for a week.
-            'Cache-Control' => $event->status === 'published' ? 'public, max-age=604800' : 'private, no-store',
+            'Cache-Control' => $event->isPublic() ? 'public, max-age=604800' : 'private, no-store',
             'X-Content-Type-Options' => 'nosniff',
         ]);
     }

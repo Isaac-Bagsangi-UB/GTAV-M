@@ -275,7 +275,7 @@
                                     <div class="muted small">{{ $event->chapter->code }} · {{ $event->typeLabel() }}</div>
                                 </td>
                                 <td class="nowrap">{{ $event->starts_at->format('M j, Y') }}</td>
-                                <td><span class="badge badge-{{ $event->status }}">{{ ucfirst($event->status) }}</span></td>
+                                <td><span class="badge badge-phase-{{ $event->phase() }}">{{ $event->phaseLabel() }}</span></td>
                                 <td class="num">{{ number_format($event->confirmed_registrations_count) }} / {{ number_format($event->capacity) }}</td>
                                 <td class="num">{{ number_format($event->checked_in_count) }}</td>
                                 <td class="num">${{ number_format((float) $event->revenue, 2) }}</td>
@@ -285,7 +285,7 @@
                                 <tr class="child">
                                     <td>@include('partials.icon', ['name' => 'next']) <a href="{{ route('manage.events.show', $sub) }}">{{ $sub->title }}</a></td>
                                     <td class="nowrap">{{ $sub->starts_at->format('M j, Y') }}</td>
-                                    <td><span class="badge badge-{{ $sub->status }}">{{ ucfirst($sub->status) }}</span></td>
+                                    <td><span class="badge badge-phase-{{ $sub->phase() }}">{{ $sub->phaseLabel() }}</span></td>
                                     <td class="num">{{ number_format($sub->confirmed_registrations_count) }} / {{ number_format($sub->capacity) }}</td>
                                     <td class="num">{{ number_format($sub->checked_in_count) }}</td>
                                     <td class="num">${{ number_format((float) $sub->revenue, 2) }}</td>

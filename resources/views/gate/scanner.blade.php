@@ -13,7 +13,7 @@
 
         @if (!$event)
             <p class="muted">No events to scan.</p>
-            <div class="empty">There are no published events on now or coming up for your chapter.</div>
+            <div class="empty">You are not assigned to any event that is on now or coming up. Your chapter manager assigns gate staff to each event.</div>
         @else
             <form method="GET" action="{{ route('gate.scanner') }}" class="field">
                 <label for="event">Scanning for</label>

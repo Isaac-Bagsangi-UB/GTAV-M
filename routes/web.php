@@ -12,7 +12,9 @@ use App\Http\Controllers\Gate\ScannerController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\Manage\DashboardController;
 use App\Http\Controllers\Manage\EventController as ManageEventController;
+use App\Http\Controllers\Manage\EventLifecycleController;
 use App\Http\Controllers\Manage\EventSpeakerController;
+use App\Http\Controllers\Manage\EventStaffController;
 use App\Http\Controllers\Manage\ReportController;
 use App\Http\Controllers\MaterialController;
 use App\Http\Controllers\ProfileController;
@@ -98,6 +100,11 @@ Route::middleware('auth')->group(function () {
         Route::get('/events/{event}/export', [ManageEventController::class, 'export'])->name('events.export');
         Route::post('/events/{event}/speakers', [EventSpeakerController::class, 'store'])->name('events.speakers.store');
         Route::delete('/events/{event}/speakers/{user}', [EventSpeakerController::class, 'destroy'])->name('events.speakers.destroy');
+        Route::post('/events/{event}/staff', [EventStaffController::class, 'store'])->name('events.staff.store');
+        Route::delete('/events/{event}/staff/{user}', [EventStaffController::class, 'destroy'])->name('events.staff.destroy');
+        Route::post('/events/{event}/lifecycle/{action}', EventLifecycleController::class)
+            ->whereIn('action', ['publish', 'unpublish', 'close_registration', 'reopen_registration', 'cancel', 'archive'])
+            ->name('events.lifecycle');
         Route::resource('events', ManageEventController::class);
 
         // Reports (PDF)
@@ -109,7 +116,11 @@ Route::middleware('auth')->group(function () {
 
     // Global Event Administrators only
     Route::middleware('role:admin')->prefix('admin')->name('admin.')->group(function () {
-        Route::resource('chapters', ChapterController::class)->except('show');
+        Route::post('/chapters/{chapter}/status/{action}', [ChapterController::class, 'transition'])
+            ->whereIn('action', ['deactivate', 'reactivate', 'archive', 'restore'])
+            ->name('chapters.transition');
+        Route::post('/chapters/{chapter}/managers', [ChapterController::class, 'storeManager'])->name('chapters.managers.store');
+        Route::resource('chapters', ChapterController::class);
         Route::resource('users', UserController::class)->except(['show', 'destroy']);
         Route::patch('/users/{user}/deactivate', [UserController::class, 'deactivate'])->name('users.deactivate');
         Route::patch('/users/{user}/reactivate', [UserController::class, 'reactivate'])->name('users.reactivate');

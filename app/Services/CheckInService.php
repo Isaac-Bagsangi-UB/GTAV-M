@@ -63,6 +63,9 @@ class CheckInService
             } elseif ($registration->event_id !== $event->id) {
                 $result = 'wrong_event';
                 $message = 'This ticket is for "'.$registration->event->title.'" on '.$registration->event->starts_at->format('M j').', not this event.';
+            } elseif ($event->status === 'cancelled') {
+                $result = 'cancelled';
+                $message = 'This event was cancelled, so no ticket for it is valid. Send the guest to the help desk.';
             } elseif (! $registration->isConfirmed()) {
                 $result = 'cancelled';
                 $message = 'This ticket was cancelled. Send the guest to the help desk.';
@@ -210,7 +213,7 @@ class CheckInService
         [$status, $label, $detail] = match (true) {
             $entered !== null => ['inside', 'Inside', 'Entered '.$entered->created_at->format('g:i A')],
             $latest->result === 'duplicate' => ['inside', 'Inside', 'Entered '.$registration?->checked_in_at?->format('g:i A, M j')],
-            $latest->result === 'cancelled' => ['refused', 'Not let in', 'Ticket was cancelled'],
+            $latest->result === 'cancelled' => ['refused', 'Not let in', $registration?->event?->status === 'cancelled' ? 'Event was cancelled' : 'Ticket was cancelled'],
             $latest->result === 'wrong_event' => ['refused', 'Not let in', 'Ticket is for another event'],
             default => ['refused', 'Not let in', 'Ticket not found'],
         };

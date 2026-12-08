@@ -42,6 +42,7 @@
                 <div class="pill-set toolbar-quick" role="group" aria-label="When">
                     <label class="pill"><input type="radio" name="when" value="" @checked(! $activeWindow) data-autosubmit><span>Any time</span></label>
                     @foreach (\App\Http\Controllers\EventBrowseController::WINDOWS as $value => [$label])
+                        @continue($value === 'past' && ! $historyEnabled)
                         <label class="pill"><input type="radio" name="when" value="{{ $value }}" @checked($activeWindow === $value) data-autosubmit><span>{{ $label }}</span></label>
                     @endforeach
                 </div>

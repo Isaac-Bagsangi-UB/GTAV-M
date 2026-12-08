@@ -21,11 +21,51 @@ class Event extends Model
         'workshop' => 'Training Workshop',
     ];
 
+    /**
+     * What people decide about an event, stored in status. Time-driven stages are in PHASES.
+     *
+     * @var array<string, string>
+     */
     public const STATUSES = [
         'draft' => 'Draft',
         'published' => 'Published',
+        'unpublished' => 'Unpublished',
         'cancelled' => 'Cancelled',
     ];
+
+    /**
+     * Whether attendees can see the event: the publication half of the lifecycle.
+     *
+     * @var array<string, string>
+     */
+    public const PUBLICATION = [
+        'draft' => 'Draft',
+        'published' => 'Published',
+        'unpublished' => 'Unpublished',
+    ];
+
+    /**
+     * The lifecycle stages, in order, with the label shown for each. See phase().
+     *
+     * @var array<string, string>
+     */
+    public const PHASES = [
+        'draft' => 'Draft',
+        'unpublished' => 'Unpublished',
+        'opens_soon' => 'Published – Opens Soon',
+        'registration_open' => 'Open for Registration',
+        'registration_closed' => 'Registration Closed',
+        'ongoing' => 'Ongoing',
+        'completed' => 'Completed',
+        'cancelled' => 'Cancelled',
+        'archived' => 'Archived',
+    ];
+
+    /** Stages in which nothing about the event itself can change any more. */
+    public const FINAL_PHASES = ['completed', 'cancelled', 'archived'];
+
+    /** Stages in which the event is public and has not started yet. */
+    public const PRE_EVENT_PHASES = ['opens_soon', 'registration_open', 'registration_closed'];
 
     public const STATE_LABELS = [
         'open' => 'Registration open',
@@ -49,6 +89,10 @@ class Event extends Model
             'ends_at' => 'datetime',
             'registration_opens_at' => 'datetime',
             'registration_closes_at' => 'datetime',
+            'published_at' => 'datetime',
+            'registration_closed_at' => 'datetime',
+            'cancelled_at' => 'datetime',
+            'archived_at' => 'datetime',
             'capacity' => 'integer',
             'ticket_price' => 'decimal:2',
             'chapter_id' => 'integer',
@@ -74,6 +118,11 @@ class Event extends Model
     public function children(): HasMany
     {
         return $this->hasMany(self::class, 'parent_id')->orderBy('starts_at');
+    }
+
+    public function canceller(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'cancelled_by');
     }
 
     public function registrations(): HasMany
@@ -116,9 +165,62 @@ class Event extends Model
         return $this->hasMany(CheckIn::class);
     }
 
+    /** Events attendees can browse: published and not archived. */
     public function scopePublished(Builder $query): Builder
     {
-        return $query->where('events.status', 'published');
+        return $query->where('events.status', 'published')->whereNull('events.archived_at');
+    }
+
+    /**
+     * Events anyone may see without signing in: published ones, and ones cancelled after they were announced
+     * (shown with the cancellation notice). Never drafts, unpublished or archived events. Matches isPublic().
+     */
+    public function scopeVisibleToPublic(Builder $query): Builder
+    {
+        return $query->whereNull('events.archived_at')->where(fn (Builder $q) => $q
+            ->where('events.status', 'published')
+            ->orWhere(fn (Builder $c) => $c->where('events.status', 'cancelled')->whereNotNull('events.published_at')));
+    }
+
+    /**
+     * Events at the given lifecycle stage, worked out in SQL from the same rules as phase(), so lists and filters
+     * are exact at any moment (the stored recorded_phase is only used to log transitions).
+     */
+    public function scopeInPhase(Builder $query, string $phase): Builder
+    {
+        if ($phase === 'archived') {
+            return $query->whereNotNull('events.archived_at');
+        }
+
+        $query->whereNull('events.archived_at');
+        $now = now();
+        $full = fn (Builder $q) => $q->whereRaw('events.capacity <= (select count(*) from registrations where registrations.event_id = events.id and registrations.status = ?)', [Registration::CONFIRMED]);
+        $published = fn () => $query->where('events.status', 'published');
+
+        return match ($phase) {
+            'cancelled', 'draft', 'unpublished' => $query->where('events.status', $phase),
+            'completed' => $published()->where('events.ends_at', '<', $now),
+            'ongoing' => $published()->where('events.starts_at', '<=', $now)->where('events.ends_at', '>=', $now),
+            'opens_soon' => $published()->where('events.starts_at', '>', $now)->where('events.registration_opens_at', '>', $now),
+            'registration_open' => $published()->where('events.starts_at', '>', $now)
+                ->where('events.registration_opens_at', '<=', $now)
+                ->where('events.registration_closes_at', '>=', $now)
+                ->whereNull('events.registration_closed_at')
+                ->whereNot($full),
+            'registration_closed' => $published()->where('events.starts_at', '>', $now)
+                ->where('events.registration_opens_at', '<=', $now)
+                ->where(fn (Builder $q) => $q->where('events.registration_closes_at', '<', $now)
+                    ->orWhereNotNull('events.registration_closed_at')
+                    ->orWhere($full)),
+            default => $query->whereRaw('1 = 0'),
+        };
+    }
+
+    /** Whether anyone may see the event without signing in. Matches scopeVisibleToPublic(). */
+    public function isPublic(): bool
+    {
+        return $this->archived_at === null
+            && ($this->status === 'published' || ($this->status === 'cancelled' && $this->published_at !== null));
     }
 
     /**
@@ -167,10 +269,11 @@ class Event extends Model
     /**
      * Capacity & attendance logic in one place.
      * Returns: open, not_open, closed, full, ended or unavailable.
+     * Registration ends at the cutoff, when the doors open, or earlier when a manager closes it.
      */
     public function registrationState(): string
     {
-        if ($this->status !== 'published') {
+        if ($this->status !== 'published' || $this->archived_at) {
             return 'unavailable';
         }
         if ($this->ends_at->isPast()) {
@@ -179,7 +282,7 @@ class Event extends Model
         if (now()->lt($this->registration_opens_at)) {
             return 'not_open';
         }
-        if (now()->gt($this->registration_closes_at)) {
+        if ($this->registration_closed_at || now()->gt($this->registration_closes_at) || ! $this->starts_at->isFuture()) {
             return 'closed';
         }
         if ($this->seatsLeft() <= 0) {
@@ -192,6 +295,69 @@ class Event extends Model
     public function stateLabel(): string
     {
         return self::STATE_LABELS[$this->registrationState()];
+    }
+
+    /** Why registration is closed, in a sentence for attendees. */
+    public function closedReason(): string
+    {
+        return match (true) {
+            $this->registration_closed_at !== null => 'Registration was closed by the organizers on '.$this->registration_closed_at->format('M j, Y g:i A').'.',
+            ! $this->starts_at->isFuture() => 'Registration closed when the event started.',
+            default => 'Registration closed on '.$this->registration_closes_at->format('M j, Y g:i A').'.',
+        };
+    }
+
+    /**
+     * Where the event is in its lifecycle, worked out from its status, dates and seats. Always current.
+     * One of the keys of PHASES.
+     */
+    public function phase(): string
+    {
+        return match (true) {
+            $this->archived_at !== null => 'archived',
+            $this->status === 'cancelled' => 'cancelled',
+            $this->status === 'draft' => 'draft',
+            $this->status === 'unpublished' => 'unpublished',
+            $this->ends_at->isPast() => 'completed',
+            ! $this->starts_at->isFuture() => 'ongoing',
+            now()->lt($this->registration_opens_at) => 'opens_soon',
+            $this->registrationState() === 'open' => 'registration_open',
+            default => 'registration_closed',
+        };
+    }
+
+    public function phaseLabel(): string
+    {
+        return self::PHASES[$this->phase()];
+    }
+
+    /** Draft, Published or Unpublished. A cancelled or archived event counts as published if it ever was. */
+    public function publicationStatus(): string
+    {
+        return match ($this->status) {
+            'draft' => 'draft',
+            'unpublished' => 'unpublished',
+            default => $this->published_at || $this->status === 'published' ? 'published' : 'draft',
+        };
+    }
+
+    public function publicationLabel(): string
+    {
+        return self::PUBLICATION[$this->publicationStatus()];
+    }
+
+    /** Archived events are kept for reporting only: nothing about them, their speakers or files can change. */
+    /** Archived events, and every event of an archived chapter, are kept as they are for the record. */
+    public function isReadOnly(): bool
+    {
+        return $this->archived_at !== null || $this->chapter?->isArchived();
+    }
+
+    public function readOnlyReason(): string
+    {
+        return $this->archived_at !== null
+            ? 'This event is archived and read-only.'
+            : 'This event belongs to an archived chapter and is read-only.';
     }
 
     public function typeLabel(): string

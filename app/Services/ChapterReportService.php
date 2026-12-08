@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\Chapter;
 use App\Models\Event;
 use App\Models\Registration;
+use Closure;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 
@@ -14,8 +15,12 @@ use Illuminate\Support\Collection;
  */
 class ChapterReportService
 {
-    /** One row per chapter with ticket volume, revenue and attendance. */
-    public function chapters(?int $chapterId = null): Collection
+    /**
+     * One row per chapter with its status, managers, ticket volume, revenue and attendance.
+     *
+     * @param  (Closure(Builder): mixed)|null  $scope  extra conditions on the chapters query (search and filters)
+     */
+    public function chapters(?int $chapterId = null, ?Closure $scope = null): Collection
     {
         $confirmed = fn ($q) => $q->where('registrations.status', Registration::CONFIRMED);
         // Drafts are not on sale yet, so they count toward neither the event total nor capacity.
@@ -23,6 +28,8 @@ class ChapterReportService
 
         return Chapter::query()
             ->when($chapterId, fn (Builder $q) => $q->whereKey($chapterId))
+            ->when($scope, fn (Builder $q) => $scope($q))
+            ->with(['managers' => fn ($q) => $q->select('id', 'chapter_id', 'first_name', 'last_name', 'role')->orderBy('first_name')])
             ->withCount(['events' => $live])
             ->withSum(['events as capacity_total' => $live], 'capacity')
             ->withCount(['registrations as tickets' => $confirmed])
@@ -37,6 +44,9 @@ class ChapterReportService
                 'name' => $c->name,
                 'code' => $c->code,
                 'region' => $c->region,
+                'status' => $c->status,
+                'managers' => $c->managers->map->name->all(),
+                'created_at' => $c->created_at,
                 'events' => (int) $c->events_count,
                 'capacity' => (int) $c->capacity_total,
                 'tickets' => (int) $c->tickets,

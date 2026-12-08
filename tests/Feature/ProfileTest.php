@@ -26,7 +26,7 @@ class ProfileTest extends TestCase
         $this->actingAs($user)->get(route('events.index'))
             ->assertOk()
             ->assertSee('<body class="has-sidebar">', false)
-            ->assertSeeInOrder(['<aside class="sidebar" id="nav-links"', 'My GTAV-M', 'My passes', 'Discover', 'Browse events', 'Need a hand?', '</aside>',
+            ->assertSeeInOrder(['<aside class="sidebar" id="nav-links"', 'My events', 'My registrations', 'Discover', 'Browse events', 'Need a hand?', '</aside>',
                 'class="brand"', 'id="nav-toggle"', '<details class="nav-profile"', 'aria-label="Account menu for Jordan Reyes"', 'class="avatar avatar-sm"', 'Jordan Reyes', 'href="'.route('profile.edit').'"', 'action="'.route('logout').'"', '</header>'], false);
 
         $this->get(route('profile.edit'))->assertOk()->assertSee('My profile')->assertSee($user->email);

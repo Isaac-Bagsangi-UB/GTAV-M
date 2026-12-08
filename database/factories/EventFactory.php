@@ -72,7 +72,7 @@ class EventFactory extends Factory
             'starts_at' => now()->subHour(),
             'ends_at' => now()->addHours(6),
             'registration_opens_at' => now()->subWeek(),
-            'registration_closes_at' => now()->addHours(5),
+            'registration_closes_at' => now()->subHour(),
         ]);
     }
 
@@ -109,5 +109,36 @@ class EventFactory extends Factory
     public function draft(): static
     {
         return $this->state(fn (array $attributes) => ['status' => 'draft']);
+    }
+
+    /**
+     * Indicate that the event was published, then hidden from attendees again.
+     */
+    public function unpublished(): static
+    {
+        return $this->state(fn (array $attributes) => ['status' => 'unpublished'])
+            ->afterCreating(fn (Event $event) => $event->forceFill(['published_at' => now()->subWeek()])->saveQuietly());
+    }
+
+    /**
+     * Indicate that the event was cancelled, with a reason.
+     */
+    public function cancelled(): static
+    {
+        return $this->state(fn (array $attributes) => ['status' => 'cancelled'])
+            ->afterCreating(fn (Event $event) => $event->forceFill([
+                'published_at' => now()->subWeek(),
+                'cancelled_at' => now()->subDay(),
+                'cancellation_reason' => 'The venue is closed for repairs.',
+            ])->saveQuietly());
+    }
+
+    /**
+     * Indicate that the event is over and has been archived.
+     */
+    public function archived(): static
+    {
+        return $this->ended()
+            ->afterCreating(fn (Event $event) => $event->forceFill(['published_at' => now()->subDays(40), 'archived_at' => now()->subDay()])->saveQuietly());
     }
 }

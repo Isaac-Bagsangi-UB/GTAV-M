@@ -68,23 +68,25 @@
                         </td>
                         <td class="right nowrap">
                             <div class="users-actions row-actions">
-                                <a class="btn btn-sm" href="{{ route('admin.users.edit', $user) }}" aria-label="Manage access for {{ $user->name }}">@include('partials.icon', ['name' => 'shield'])Manage access</a>
-                                @unless ($user->is(auth()->user()))
+                                <a class="btn btn-sm" href="{{ route('admin.users.edit', $user) }}" aria-label="Manage access for {{ $user->name }}">@include('partials.icon', ['name' => 'shield'])Manage</a>
+                                @if ($user->is(auth()->user()))
+                                    <span class="btn-icon-spacer" aria-hidden="true"></span>
+                                @else
                                     @if ($user->isActive())
                                         <form class="inline" method="POST" action="{{ route('admin.users.deactivate', $user) }}"
                                               data-confirm="Deactivate {{ $user->name }}? They will be signed out and unable to sign in. Their registrations and history are kept, and you can reactivate them at any time." data-confirm-action="Deactivate">
                                             @csrf
                                             @method('PATCH')
-                                            <button class="btn btn-sm btn-danger" type="submit" aria-label="Deactivate {{ $user->name }}">@include('partials.icon', ['name' => 'lock'])Deactivate</button>
+                                            <button class="btn btn-sm btn-icon btn-danger" type="submit" aria-label="Deactivate {{ $user->name }}" data-tip="Deactivate">@include('partials.icon', ['name' => 'lock'])</button>
                                         </form>
                                     @else
                                         <form class="inline" method="POST" action="{{ route('admin.users.reactivate', $user) }}">
                                             @csrf
                                             @method('PATCH')
-                                            <button class="btn btn-sm btn-success" type="submit" aria-label="Reactivate {{ $user->name }}">@include('partials.icon', ['name' => 'check'])Reactivate</button>
+                                            <button class="btn btn-sm btn-icon btn-success" type="submit" aria-label="Reactivate {{ $user->name }}" data-tip="Reactivate">@include('partials.icon', ['name' => 'refresh'])</button>
                                         </form>
                                     @endif
-                                @endunless
+                                @endif
                             </div>
                         </td>
                     </tr>

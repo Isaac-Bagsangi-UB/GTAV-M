@@ -74,10 +74,29 @@ class AppServiceProvider extends ServiceProvider
 
         Gate::define('manage-event', fn (User $user, Event $event) => $user->hasRole(User::ROLE_MANAGER) && $user->chapter_id === $event->chapter_id);
 
-        Gate::define('scan-event', fn (User $user, Event $event) => $user->hasRole(User::ROLE_GATE) && $user->chapter_id === $event->chapter_id);
+        // Lifecycle actions. Chapter managers may cancel their own events; unpublishing, archiving and permanent
+        // deletion are kept for administrators, who pass these checks through Gate::before above.
+        Gate::define('cancel-event', fn (User $user, Event $event) => Gate::forUser($user)->allows('manage-event', $event));
+        Gate::define('unpublish-event', fn (User $user, Event $event) => false);
+        Gate::define('archive-event', fn (User $user, Event $event) => false);
+        Gate::define('delete-event', fn (User $user, Event $event) => false);
 
-        Gate::define('view-event-attendance', fn (User $user, Event $event) => $user->hasRole(User::ROLE_GATE, User::ROLE_MANAGER)
-            && $user->chapter_id === $event->chapter_id);
+        // Opening an event's page or its API record. Public events are open to everyone, guests included; any other
+        // event (draft, unpublished, archived) only to its chapter's managers and to people linked to it: ticket
+        // holders, its speakers and its assigned gate staff. Seeing an event grants nothing else.
+        Gate::define('view-event', fn (?User $user, Event $event) => $event->isPublic() || ($user !== null && (
+            Gate::forUser($user)->allows('manage-event', $event)
+            || $event->registrations()->where('user_id', $user->id)->exists()
+            || $event->speakers()->whereKey($user->id)->exists()
+            || $event->staff()->whereKey($user->id)->exists()
+        )));
+
+        // Gate staff scan only at events they are explicitly assigned to (event_staff), never their whole chapter.
+        Gate::define('scan-event', fn (User $user, Event $event) => $user->hasRole(User::ROLE_GATE)
+            && $event->staff()->whereKey($user->id)->exists());
+
+        Gate::define('view-event-attendance', fn (User $user, Event $event) => Gate::forUser($user)->allows('scan-event', $event)
+            || ($user->hasRole(User::ROLE_MANAGER) && $user->chapter_id === $event->chapter_id));
 
         Gate::define('upload-materials', fn (User $user, Event $event) => Gate::forUser($user)->allows('manage-event', $event)
             || ($user->hasRole(User::ROLE_SPEAKER) && $event->speakers()->whereKey($user->id)->exists()));

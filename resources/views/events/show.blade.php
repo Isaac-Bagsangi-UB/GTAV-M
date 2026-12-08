@@ -30,7 +30,7 @@
             <span class="badge badge-type">{{ $event->typeLabel() }}</span>
             <span class="badge badge-{{ $state }}">{{ $event->stateLabel() }}</span>
             @if ($event->status !== 'published')
-                <span class="badge badge-{{ $event->status }}">{{ ucfirst($event->status) }} (not public)</span>
+                <span class="badge badge-phase-{{ $event->phase() }}">{{ $event->phaseLabel() }}@if ($event->status !== 'cancelled') (not public)@endif</span>
             @endif
         </div>
         @can('manage-event', $event)
@@ -88,10 +88,12 @@
                 @endif
             </div>
 
+            @if ($canSeeStaff)
             <div class="card">
                 <h2>Event staff</h2>
+                <p class="muted small">Visible to this event's managers and staff only.</p>
                 @if ($event->staff->isEmpty())
-                    <p class="muted">Staff details will be announced soon.</p>
+                    <p class="muted">No gate staff assigned yet.</p>
                 @else
                     <ul class="plain">
                         @foreach ($event->staff as $staffMember)
@@ -105,6 +107,7 @@
                     </ul>
                 @endif
             </div>
+            @endif
 
             @if ($event->children->isNotEmpty())
                 <h2>Sessions inside this event</h2>
@@ -162,7 +165,12 @@
                     <strong>{{ number_format($event->seatsLeft()) }}</strong> of {{ number_format($event->capacity) }} seats left
                 </p>
 
-                @if ($isRegistered)
+                @if ($event->status === 'cancelled')
+                    <div class="flash flash-error" role="note" style="margin-bottom:12px">
+                        <strong>This event was cancelled.</strong> {{ $event->cancellation_reason }}
+                    </div>
+                @endif
+                @if ($isRegistered && $event->status !== 'cancelled')
                     <div class="flash flash-success" style="margin-bottom:12px">
                         You are registered. Reference <strong class="mono">{{ $registration->reference_code }}</strong>
                     </div>

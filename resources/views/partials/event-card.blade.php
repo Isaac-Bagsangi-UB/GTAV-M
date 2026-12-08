@@ -6,7 +6,8 @@
     Optional: $connection ('pass', 'speaking' or 'manage'), $eager for the first cards on a page.
 --}}
 @php
-    $state = $event->registrationState();
+    // An announced cancellation stays in the feed with its own state, so nobody plans around it.
+    $state = $event->status === 'cancelled' ? 'cancelled' : $event->registrationState();
     $fill = $event->fillPercent();
     $seatsLeft = $event->seatsLeft();
     $daysAway = (int) now()->startOfDay()->diffInDays($event->starts_at->copy()->startOfDay(), false);
@@ -35,9 +36,10 @@
         'closed' => 'Closed',
         'full' => 'Sold out',
         'ended' => 'Ended',
+        'cancelled' => 'Cancelled',
     ][$state] ?? $event->stateLabel();
 @endphp
-<li @class(['ticket-card', 'is-mine' => $connection, 'is-hot' => $urgency])>
+<li @class(['ticket-card', 'is-mine' => $connection, 'is-hot' => $urgency, 'is-cancelled' => $state === 'cancelled'])>
     <a class="ticket-card-link" href="{{ route('events.show', $event) }}">
         <div class="ticket-card-media">
             @include('partials.event-cover', ['event' => $event, 'variant' => 'card', 'eager' => $eager ?? false])
@@ -45,7 +47,7 @@
                 <span>{{ $event->starts_at->format('M') }}</span>
                 <strong>{{ $event->starts_at->format('j') }}</strong>
             </div>
-            <span class="ticket-card-state state-{{ $state }}" title="{{ $event->stateLabel() }}">{{ $shortState }}</span>
+            <span class="ticket-card-state state-{{ $state }}" title="{{ $state === 'cancelled' ? 'Cancelled: '.$event->cancellation_reason : $event->stateLabel() }}">{{ $shortState }}</span>
             @if ($connection)
                 <span class="ticket-card-ribbon ribbon-{{ $connection }}">@include('partials.icon', ['name' => $ribbons[$connection][0]]){{ $ribbons[$connection][1] }}</span>
             @endif

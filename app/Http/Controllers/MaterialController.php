@@ -28,6 +28,10 @@ class MaterialController extends Controller
     {
         Gate::authorize('upload-materials', $event);
 
+        if ($event->isReadOnly()) {
+            return back()->with('error', $event->readOnlyReason());
+        }
+
         $data = $request->validate([
             'title' => ['required', 'string', 'max:160'],
             'file' => ['required', 'file', 'max:20480', 'mimes:pdf,ppt,pptx,doc,docx,xls,xlsx,zip,txt,png,jpg,jpeg'],
@@ -50,6 +54,10 @@ class MaterialController extends Controller
     public function destroy(Material $material): RedirectResponse
     {
         Gate::authorize('upload-materials', $material->event);
+
+        if ($material->event->isReadOnly()) {
+            return back()->with('error', $material->event->readOnlyReason());
+        }
 
         Storage::disk('local')->delete($material->path);
         $material->delete();

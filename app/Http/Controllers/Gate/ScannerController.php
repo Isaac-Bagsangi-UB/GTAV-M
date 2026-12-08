@@ -17,10 +17,10 @@ class ScannerController extends Controller
     {
         $user = $request->user();
 
-        // Events that are on now or coming up, limited to the staff member's chapter.
-        $events = Event::published()
+        // Only events this staff member is assigned to, that are on now or coming up.
+        $events = $user->gateAssignments()
+            ->published()
             ->where('ends_at', '>=', now()->subHours(12))
-            ->where('chapter_id', $user->chapter_id)
             ->orderBy('starts_at')
             ->take(50)
             ->get();

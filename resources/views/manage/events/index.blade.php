@@ -18,16 +18,16 @@
             @include('partials.icon', ['name' => 'search'])
             <input type="search" name="q" value="{{ request('q') }}" placeholder="Search by title" aria-label="Search events">
         </div>
-        @component('partials.filter-more', ['active' => count(array_filter(request()->only(['status']))), 'inline' => true])
-            <select name="status" aria-label="Status">
-                <option value="">Any status</option>
-                @foreach (\App\Models\Event::STATUSES as $value => $label)
-                    <option value="{{ $value }}" @selected(request('status') === $value)>{{ $label }}</option>
+        @component('partials.filter-more', ['active' => count(array_filter(request()->only(['phase']))), 'inline' => true])
+            <select name="phase" aria-label="Lifecycle stage">
+                <option value="">Active events</option>
+                @foreach (\App\Models\Event::PHASES as $value => $label)
+                    <option value="{{ $value }}" @selected(request('phase') === $value)>{{ $label }}</option>
                 @endforeach
             </select>
             <div class="toolbar-actions">
                 <button class="btn btn-sm" type="submit">@include('partials.icon', ['name' => 'filter'])Filter</button>
-                @if (request()->hasAny(['q', 'status']))
+                @if (request()->hasAny(['q', 'phase']))
                     <a class="btn btn-ghost btn-sm" href="{{ route('manage.events.index') }}">Clear</a>
                 @endif
             </div>
@@ -43,8 +43,8 @@
                     <tr>
                         <th>Event</th>
                         <th>Starts</th>
-                        <th>Status</th>
-                        <th>Registration</th>
+                        <th>Published</th>
+                        <th>Stage</th>
                         <th class="num">Tickets</th>
                         <th class="num">Revenue</th>
                         <th></th>
@@ -61,11 +61,16 @@
                                 </div>
                             </td>
                             <td class="nowrap">{{ $event->starts_at->format('M j, Y') }}</td>
-                            <td><span class="badge badge-{{ $event->status }}">{{ ucfirst($event->status) }}</span></td>
-                            <td><span class="badge badge-{{ $event->registrationState() }}">{{ $event->stateLabel() }}</span></td>
+                            <td><span class="badge badge-pub-{{ $event->publicationStatus() }}">{{ $event->publicationLabel() }}</span></td>
+                            <td>
+                                <span class="badge badge-phase-{{ $event->phase() }}">{{ $event->phaseLabel() }}</span>
+                                @if (in_array($event->phase(), \App\Models\Event::PRE_EVENT_PHASES, true))
+                                    <div class="muted small">{{ $event->registration_opens_at->format('M j') }} – {{ $event->registration_closes_at->format('M j') }}</div>
+                                @endif
+                            </td>
                             <td class="num">{{ number_format($event->confirmed_registrations_count) }} / {{ number_format($event->capacity) }}</td>
                             <td class="num">${{ number_format((float) $event->revenue, 2) }}</td>
-                            <td class="right nowrap"><a class="btn btn-sm" href="{{ route('manage.events.edit', $event) }}" aria-label="Edit {{ $event->title }}">@include('partials.icon', ['name' => 'edit'])Edit</a></td>
+                            <td class="right nowrap"><a class="btn btn-sm" href="{{ route('manage.events.show', $event) }}" aria-label="Manage {{ $event->title }}">Manage @include('partials.icon', ['name' => 'arrow'])</a></td>
                         </tr>
                     @endforeach
                 </tbody>

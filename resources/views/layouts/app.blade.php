@@ -35,7 +35,7 @@
     {{-- Fonts are self-hosted: no third-party request, and the two main faces start loading at once. --}}
     <link rel="preload" href="{{ asset('fonts/inter-latin.woff') }}" as="font" type="font/woff" crossorigin>
     <link rel="preload" href="{{ asset('fonts/cormorant-garamond-latin.woff') }}" as="font" type="font/woff" crossorigin>
-    <link rel="stylesheet" href="{{ asset('css/app.css') }}?v=76">
+    <link rel="stylesheet" href="{{ asset('css/app.css') }}?v=84">
     <script src="{{ asset('js/app.js') }}?v=24" defer></script>
     @auth
         {{-- Applies the folded sidebar before the first paint, so it does not open and then snap shut. --}}
@@ -59,33 +59,34 @@
         $me = auth()->user();
         // [label, route, active pattern, icon]. Signed-in people get them in the left sidebar, grouped; guests in the top bar.
         $groups = [];
+        // Labels say whose records each page holds: an administrator manages every chapter, a manager their own.
         if ($me && $me->hasRole('admin', 'chapter_manager')) {
             $groups['Manage'] = [
                 ['Dashboard', 'manage.dashboard', 'manage.dashboard', 'grid'],
-                ['Events', 'manage.events.index', 'manage.events.*', 'calendar'],
-                ['Reports', 'manage.reports.index', 'manage.reports.*', 'chart'],
+                [$me->isAdmin() ? 'Event management' : 'My chapter events', 'manage.events.index', 'manage.events.*', 'calendar'],
+                [$me->isAdmin() ? 'Reports' : 'Chapter reports', 'manage.reports.index', 'manage.reports.*', 'chart'],
             ];
         }
         if ($me && $me->isAdmin()) {
             $groups['Administration'] = [
                 ['Chapters', 'admin.chapters.index', 'admin.chapters.*', 'building'],
                 ['Participation', 'admin.matrix', 'admin.matrix', 'layers'],
-                ['Users', 'admin.users.index', 'admin.users.*', 'users'],
-                ['Audit log', 'admin.audit-log', 'admin.audit-log', 'list'],
+                ['User management', 'admin.users.index', 'admin.users.*', 'users'],
+                ['Audit logs', 'admin.audit-log', 'admin.audit-log*', 'list'],
             ];
         }
         $mine = [];
         if ($me && $me->hasRole('gate_staff')) {
-            $mine[] = ['Scanner', 'gate.scanner', 'gate.*', 'scan'];
+            $mine[] = ['Assigned events', 'gate.scanner', 'gate.*', 'scan'];
         }
         if ($me && $me->hasRole('speaker')) {
-            $mine[] = ['My sessions', 'speaker.sessions', 'speaker.*', 'mic'];
+            $mine[] = ['Assigned events', 'speaker.sessions', 'speaker.*', 'mic'];
         }
         if ($me && $me->hasRole('attendee')) {
-            $mine[] = ['My passes', 'registrations.index', 'registrations.*', 'ticket'];
+            $mine[] = ['My registrations', 'registrations.index', 'registrations.*', 'ticket'];
         }
         if ($mine) {
-            $groups['My GTAV-M'] = $mine;
+            $groups['My events'] = $mine;
         }
         // Every visitor can browse the public event feed; it marks each user's own events.
         $groups['Discover'] = [['Browse events', 'events.index', 'events.*', 'compass']];

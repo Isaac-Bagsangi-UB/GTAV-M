@@ -20,7 +20,7 @@ class GateCheckInTest extends TestCase
     {
         $event = Event::factory()->happeningNow()->create();
         $registration = Registration::factory()->for($event)->create();
-        Sanctum::actingAs(User::factory()->gateStaff($event->chapter)->create());
+        Sanctum::actingAs(User::factory()->gateStaffAt($event)->create());
 
         $this->postJson('/api/v1/checkins/scan', ['event_id' => $event->id, 'code' => $registration->qr_token])
             ->assertOk()
@@ -37,7 +37,7 @@ class GateCheckInTest extends TestCase
     {
         $event = Event::factory()->happeningNow()->create();
         $registration = Registration::factory()->for($event)->create();
-        Sanctum::actingAs(User::factory()->gateStaff($event->chapter)->create());
+        Sanctum::actingAs(User::factory()->gateStaffAt($event)->create());
 
         $this->postJson('/api/v1/checkins/scan', ['event_id' => $event->id, 'code' => $registration->reference_code])
             ->assertJson(['instruction' => 'LET IN', 'tone' => 'ok']);
@@ -55,7 +55,7 @@ class GateCheckInTest extends TestCase
         $event = Event::factory()->happeningNow()->create();
         $jordan = Registration::factory()->for($event)->for(User::factory()->state(['first_name' => 'Jordan', 'last_name' => 'Reyes']))->create();
         $sam = Registration::factory()->for($event)->for(User::factory()->state(['first_name' => 'Sam', 'last_name' => 'Cruz']))->create();
-        Sanctum::actingAs(User::factory()->gateStaff($event->chapter)->create());
+        Sanctum::actingAs(User::factory()->gateStaffAt($event)->create());
 
         foreach ([$jordan, $jordan, $jordan, $sam] as $registration) {
             $this->postJson('/api/v1/checkins/scan', ['event_id' => $event->id, 'code' => $registration->reference_code]);
@@ -77,7 +77,7 @@ class GateCheckInTest extends TestCase
         $event = Event::factory()->happeningNow()->create();
         $cancelled = Registration::factory()->for($event)->cancelled()->create();
         $otherEventPass = Registration::factory()->for(Event::factory()->for($event->chapter))->create();
-        Sanctum::actingAs(User::factory()->gateStaff($event->chapter)->create());
+        Sanctum::actingAs(User::factory()->gateStaffAt($event)->create());
 
         $this->postJson('/api/v1/checkins/scan', ['event_id' => $event->id, 'code' => 'EX-UNKNOWN0'])->assertNotFound()->assertJson(['result' => 'invalid']);
         $this->postJson('/api/v1/checkins/scan', ['event_id' => $event->id, 'code' => $cancelled->reference_code])->assertUnprocessable()->assertJson(['result' => 'cancelled']);
@@ -97,7 +97,7 @@ class GateCheckInTest extends TestCase
         $event = Event::factory()->happeningNow()->create();
         $manager = User::factory()->chapterManager($event->chapter)->create();
         $admin = User::factory()->admin()->create();
-        $gateStaff = User::factory()->gateStaff($event->chapter)->create();
+        $gateStaff = User::factory()->gateStaffAt($event)->create();
 
         $this->assertTrue(Gate::forUser($gateStaff)->allows('scan-event', $event));
         $this->assertFalse(Gate::forUser($manager)->allows('scan-event', $event));
@@ -137,7 +137,7 @@ class GateCheckInTest extends TestCase
         $attendee = User::factory()->create(['first_name' => 'Jordan', 'last_name' => 'Reyes']);
         Registration::factory()->for($event)->for($attendee)->create();
 
-        $this->actingAs(User::factory()->gateStaff($event->chapter)->create())
+        $this->actingAs(User::factory()->gateStaffAt($event)->create())
             ->getJson(route('gate.search', ['event_id' => $event->id, 'q' => 'Jordan Reyes']))
             ->assertOk()
             ->assertJsonPath('data.0.name', 'Jordan Reyes');

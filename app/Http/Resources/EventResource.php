@@ -35,6 +35,8 @@ class EventResource extends JsonResource
             'confirmed' => $this->confirmedCount(),
             'seats_left' => $this->seatsLeft(),
             'registration_state' => $this->registrationState(),
+            'lifecycle' => $this->phase(),
+            'cancellation_reason' => $this->status === 'cancelled' ? $this->cancellation_reason : null,
             'sub_events' => EventResource::collection($this->whenLoaded('children')),
         ];
     }
