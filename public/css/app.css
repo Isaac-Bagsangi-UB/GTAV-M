@@ -196,48 +196,187 @@ main.page { animation: page-in .5s ease both; }
 .meta .icon { margin-top: .25em; color: var(--gold); opacity: .85; }
 .icon-badge { display: inline-grid; place-items: center; width: 52px; height: 52px; border-radius: 16px; border: 1px solid var(--line-strong); background: rgba(212, 175, 55, .06); margin-bottom: 18px; }
 
-/* ---- Buttons ---- */
-.btn {
-    position: relative; overflow: hidden; display: inline-block; isolation: isolate;
-    padding: 13px 28px; border-radius: 999px; border: 1px solid var(--line-strong);
-    background: rgba(212, 175, 55, .04); color: var(--gold);
-    font: inherit; font-weight: 600; font-size: .8rem; letter-spacing: .16em; text-transform: uppercase;
-    line-height: 1.3; text-align: center; cursor: pointer;
-    transition: transform var(--ease), box-shadow var(--ease), background var(--ease), border-color var(--ease), color var(--ease);
+/* ---- Buttons: one design system for every action in GTAV-M ----
+   Hierarchy (pick by what the action does, never by the page):
+     .btn-primary   Aurora gold: the one main action of a form or page (Save, Create, Register, Confirm)
+     .btn           Frosted glass (default, "secondary"): Edit, View details, Manage access, Filter, Back
+     .btn-ghost     Tertiary text action: Cancel, Clear filters, See all, secondary table links
+     .btn-danger    Muted crimson: Deactivate, Delete, Remove, Cancel registration (always behind a confirmation)
+     .btn-success   Emerald glass: Reactivate, Let in, Approve
+     .btn-icon      Round icon-only button (needs aria-label; data-tip shows a tooltip)
+     .btn-fab       Floating "create" button on phones (partials/fab)
+   Sizes: default (44px) and .btn-sm (36px). States: :hover, :active, :focus-visible, [disabled]/[aria-disabled],
+   .is-loading (spinner in place of the icon), .is-success (check mark), .is-error (short shake).
+   Statuses that are not actions use .badge / .al-status pills, never buttons. */
+:root {
+    --btn-h: 44px;
+    --btn-h-sm: 36px;
+    --btn-pad: 26px;
+    --btn-pad-sm: 16px;
+    --btn-radius: 999px;
+    --btn-weight: 600;
+    --btn-font: .78rem;
+    --btn-font-sm: .7rem;
+    --btn-track: .14em;
+    --btn-icon: 16px;
+    --btn-icon-sm: 14px;
+    --btn-gap: 8px;
+    --btn-dur: .22s;
+    --btn-ease: cubic-bezier(.2, .7, .2, 1);
+    --btn-lift: translateY(-2px);
+    --btn-press: scale(.97);
+    --btn-focus: 0 0 0 2px #121212, 0 0 0 4px var(--gold-soft);
+    --btn-glass-bg: rgba(30, 26, 20, .55);
+    --btn-glass-bg-hover: rgba(212, 175, 55, .12);
+    --btn-glass-border: rgba(212, 175, 55, .42);
+    --btn-danger-bg: rgba(110, 32, 28, .42);
+    --btn-danger-border: rgba(240, 138, 128, .5);
+    --btn-success-bg: rgba(24, 84, 56, .42);
+    --btn-success-border: rgba(111, 207, 151, .5);
+    --amber: #E8A65A;
 }
-/* a slow sheen that sweeps across on hover */
+.btn {
+    position: relative; overflow: hidden; isolation: isolate;
+    display: inline-flex; align-items: center; justify-content: center; gap: var(--btn-gap);
+    min-height: var(--btn-h); padding: 10px var(--btn-pad); border-radius: var(--btn-radius);
+    border: 1px solid var(--btn-glass-border); background: var(--btn-glass-bg); color: var(--gold);
+    -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+    font: inherit; font-weight: var(--btn-weight); font-size: var(--btn-font); letter-spacing: var(--btn-track); text-transform: uppercase;
+    line-height: 1.25; text-align: center; text-decoration: none; cursor: pointer; user-select: none; -webkit-tap-highlight-color: transparent;
+    transition: transform var(--btn-dur) var(--btn-ease), box-shadow var(--btn-dur) var(--btn-ease), background-color var(--btn-dur) var(--btn-ease),
+        border-color var(--btn-dur) var(--btn-ease), color var(--btn-dur) var(--btn-ease), opacity var(--btn-dur) var(--btn-ease);
+}
+.btn .icon { flex: none; width: var(--btn-icon); height: var(--btn-icon); transition: transform var(--btn-dur) var(--btn-ease), opacity var(--btn-dur) var(--btn-ease); }
+/* The light reflection that sweeps across once on hover */
 .btn::before {
-    content: ""; position: absolute; top: 0; bottom: 0; left: -80%; width: 55%; z-index: -1;
-    background: linear-gradient(105deg, transparent, rgba(255, 255, 255, .38), transparent);
+    content: ""; position: absolute; top: 0; bottom: 0; left: -80%; width: 55%; z-index: -1; pointer-events: none;
+    background: linear-gradient(105deg, transparent, rgba(255, 255, 255, .22), transparent);
     transform: skewX(-18deg); transition: left .6s ease;
 }
-.btn:hover::before { left: 130%; }
-.btn:hover { color: var(--gold-soft); border-color: var(--gold); background: rgba(212, 175, 55, .1); transform: translateY(-2px); box-shadow: var(--glow), 0 10px 26px rgba(0, 0, 0, .35); }
-.btn:active { transform: translateY(0); box-shadow: none; }
+.btn:focus-visible { outline: none; box-shadow: var(--btn-focus); }
+.btn:active:not([disabled]):not([aria-disabled="true"]) { transform: var(--btn-press); box-shadow: none; transition-duration: .08s; }
+@media (hover: hover) {
+    .btn:hover::before { left: 130%; }
+    .btn:hover { color: var(--gold-soft); border-color: var(--gold); background-color: var(--btn-glass-bg-hover); transform: var(--btn-lift); box-shadow: 0 0 0 1px rgba(212, 175, 55, .18), 0 8px 22px rgba(0, 0, 0, .35); }
+    .btn:hover .icon { transform: scale(1.08); }
+    .btn:hover .icon-arrow, .btn:hover .icon-next { transform: translateX(3px); }
+    .btn:hover .icon-back, .btn:hover .icon-prev { transform: translateX(-3px); }
+    .btn:hover .icon-download { transform: translateY(2px); }
+    .btn:hover .icon-refresh { transform: rotate(60deg); }
+    .btn:hover .icon-edit { transform: scale(1.1) rotate(-6deg); }
+}
 
-.btn-primary, .btn-dark {
-    color: #17130A; border-color: transparent;
-    background: var(--gold-gradient);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .45), inset 0 -1px 0 rgba(0, 0, 0, .18), 0 6px 18px rgba(212, 175, 55, .22), 0 1px 2px rgba(0, 0, 0, .4);
+/* Primary: Aurora gold */
+.btn-primary {
+    color: #17130A; border-color: transparent; background: var(--gold-gradient); -webkit-backdrop-filter: none; backdrop-filter: none;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .45), inset 0 -1px 0 rgba(0, 0, 0, .18), 0 6px 18px rgba(212, 175, 55, .2), 0 1px 2px rgba(0, 0, 0, .4);
 }
-.btn-primary:hover, .btn-dark:hover {
-    color: #17130A; border-color: transparent;
-    background: linear-gradient(135deg, #F6E3A1 0%, #E5C76B 45%, #D4AF37 100%);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .55), 0 12px 30px rgba(212, 175, 55, .34), 0 0 44px rgba(212, 175, 55, .2);
+.btn-primary::before { background: linear-gradient(105deg, transparent, rgba(255, 255, 255, .5), transparent); }
+@media (hover: hover) {
+    .btn-primary:hover {
+        color: #17130A; border-color: transparent; background: linear-gradient(135deg, #F6E3A1 0%, #E5C76B 45%, #D4AF37 100%);
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, .55), 0 10px 26px rgba(212, 175, 55, .3), 0 0 32px rgba(212, 175, 55, .16);
+    }
 }
-.btn-danger { color: var(--red); border-color: rgba(240, 138, 128, .4); background: rgba(240, 138, 128, .04); }
-.btn-danger:hover { color: #FFB1A8; border-color: var(--red); background: var(--red-bg); box-shadow: 0 0 24px rgba(240, 138, 128, .14), 0 10px 26px rgba(0, 0, 0, .35); }
-.btn-sm { padding: 8px 18px; font-size: .7rem; letter-spacing: .14em; }
-.btn[disabled] { opacity: .45; cursor: not-allowed; transform: none; box-shadow: none; }
-.btn[disabled]::before { display: none; }
-/* Loading state after a click: a small spinner, and the button cannot be pressed twice */
-.btn.is-loading { opacity: .85; cursor: progress; transform: none; padding-right: 48px; }
+.btn-primary:focus-visible { box-shadow: var(--btn-focus), 0 6px 18px rgba(212, 175, 55, .2); }
+
+/* Tertiary: a text action */
+.btn-ghost {
+    min-height: 32px; padding: 6px 10px; border-color: transparent; background: transparent; -webkit-backdrop-filter: none; backdrop-filter: none;
+    color: var(--gold-soft); text-transform: none; letter-spacing: .01em; font-size: .86rem; font-weight: 600;
+}
+.btn-ghost::before { display: none; }
+@media (hover: hover) {
+    .btn-ghost:hover { transform: none; box-shadow: none; border-color: transparent; background: rgba(212, 175, 55, .08); color: var(--gold); text-decoration: underline; text-underline-offset: 4px; }
+}
+.btn-ghost.btn-sm { min-height: 30px; padding: 4px 8px; font-size: .8rem; letter-spacing: .01em; }
+
+/* Danger: muted crimson */
+.btn-danger { color: #F4A79F; border-color: var(--btn-danger-border); background: var(--btn-danger-bg); }
+.btn-danger::before { background: linear-gradient(105deg, transparent, rgba(255, 190, 180, .18), transparent); }
+@media (hover: hover) {
+    .btn-danger:hover { color: #FFC2BA; border-color: var(--red); background-color: rgba(140, 40, 34, .5); box-shadow: 0 0 0 1px rgba(240, 138, 128, .2), 0 8px 22px rgba(0, 0, 0, .35), 0 0 22px rgba(240, 138, 128, .14); }
+}
+.btn-ghost.btn-danger { border-color: transparent; background: transparent; color: #F4A79F; }
+@media (hover: hover) { .btn-ghost.btn-danger:hover { background: rgba(240, 138, 128, .1); box-shadow: none; color: #FFC2BA; } }
+
+/* Success: emerald glass */
+.btn-success { color: #8FE0B0; border-color: var(--btn-success-border); background: var(--btn-success-bg); }
+.btn-success::before { background: linear-gradient(105deg, transparent, rgba(190, 255, 220, .18), transparent); }
+@media (hover: hover) {
+    .btn-success:hover { color: #B4F0CC; border-color: var(--green); background-color: rgba(30, 104, 70, .5); box-shadow: 0 0 0 1px rgba(111, 207, 151, .2), 0 8px 22px rgba(0, 0, 0, .35), 0 0 22px rgba(111, 207, 151, .14); }
+}
+
+/* Small size */
+.btn-sm { min-height: var(--btn-h-sm); padding: 6px var(--btn-pad-sm); font-size: var(--btn-font-sm); letter-spacing: var(--btn-track); gap: 6px; }
+.btn-sm .icon { width: var(--btn-icon-sm); height: var(--btn-icon-sm); }
+
+/* Icon-only */
+.btn-icon { width: var(--btn-h); min-width: var(--btn-h); padding: 0; border-radius: 50%; }
+.btn-icon.btn-sm { width: var(--btn-h-sm); min-width: var(--btn-h-sm); padding: 0; }
+@media (hover: hover) {
+    .btn-icon.is-danger:hover { color: #FFC2BA; border-color: var(--red); background-color: rgba(140, 40, 34, .45); }
+}
+/* Tooltip for icon-only buttons and links: data-tip="Refresh" */
+.btn-icon[data-tip]::after {
+    content: attr(data-tip); position: absolute; left: 50%; top: calc(100% + 8px); z-index: 30; translate: -50% 0;
+    padding: 5px 10px; border-radius: 8px; border: 1px solid var(--line-strong); background: #17140F; color: var(--text);
+    font-size: .72rem; font-weight: 500; letter-spacing: .02em; text-transform: none; white-space: nowrap;
+    opacity: 0; pointer-events: none; transition: opacity var(--btn-dur) var(--btn-ease);
+}
+.btn-icon[data-tip] { overflow: visible; }
+.btn-icon[data-tip]::before { display: none; }
+.btn-icon[data-tip]:hover::after, .btn-icon[data-tip]:focus-visible::after { opacity: 1; }
+
+/* Floating action button: phones only, the page's "create" action (partials/fab) */
+.btn-fab {
+    position: fixed; right: max(16px, env(safe-area-inset-right)); bottom: max(18px, env(safe-area-inset-bottom)); z-index: 60;
+    display: none; width: 56px; height: 56px; min-width: 56px; padding: 0; border-radius: 50%;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .5), 0 10px 26px rgba(0, 0, 0, .55), 0 0 26px rgba(212, 175, 55, .22);
+}
+.btn-fab .icon { width: 24px; height: 24px; }
+.btn-fab .btn-fab-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
+@media (max-width: 767px) {
+    .btn-fab { display: inline-flex; }
+    .has-fab { display: none !important; }
+    body:has(.btn-fab) .page { padding-bottom: 96px; }
+}
+
+/* Disabled: dimmed, no hover movement */
+.btn[disabled], .btn[aria-disabled="true"] { opacity: .45; cursor: not-allowed; transform: none !important; box-shadow: none; pointer-events: none; }
+.btn[disabled]::before, .btn[aria-disabled="true"]::before { display: none; }
+
+/* Loading: a spinner takes the place of the button's icon (or sits at its end when it has none) */
+.btn.is-loading { cursor: progress; transform: none; pointer-events: none; }
+.btn.is-loading:not(:has(> .icon)) { padding-right: calc(var(--btn-pad) + 22px); }
+.btn-sm.is-loading:not(:has(> .icon)) { padding-right: calc(var(--btn-pad-sm) + 18px); }
+.btn.is-loading > .icon { opacity: 0; }
 .btn.is-loading::after {
     content: ""; position: absolute; right: 18px; top: 50%; width: 14px; height: 14px; margin-top: -7px;
     border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent; animation: spin .7s linear infinite;
 }
-.btn-sm.is-loading { padding-right: 38px; }
-.btn-sm.is-loading::after { right: 14px; width: 12px; height: 12px; margin-top: -6px; }
+.btn-sm.is-loading::after { right: 12px; width: 12px; height: 12px; margin-top: -6px; }
+.btn.is-loading:has(> .icon:first-child)::after { right: auto; left: var(--btn-pad); }
+.btn-sm.is-loading:has(> .icon:first-child)::after { left: var(--btn-pad-sm); }
+.btn.is-loading:has(> .icon:last-child):not(:has(> .icon:first-child))::after { right: var(--btn-pad); }
+.btn-sm.is-loading:has(> .icon:last-child):not(:has(> .icon:first-child))::after { right: var(--btn-pad-sm); }
+.btn-icon.is-loading::after { left: 50% !important; right: auto !important; margin-left: -7px; }
+/* A refresh button turns its own arrow instead */
+.btn.is-loading:has(> .icon-refresh)::after { display: none; }
+.btn.is-loading > .icon-refresh { opacity: 1; animation: spin .9s linear infinite; }
+
+/* Success: a short check mark, then the button settles back */
+.btn.is-success { color: #B4F0CC !important; border-color: var(--green) !important; background: var(--btn-success-bg) !important; pointer-events: none; }
+.btn.is-success > * { opacity: 0; }
+.btn.is-success::after {
+    content: ""; position: absolute; left: 50%; top: 50%; width: 7px; height: 13px; margin: -9px 0 0 -4px;
+    border: solid currentColor; border-width: 0 2.5px 2.5px 0; transform: rotate(45deg) scale(0); animation: btn-check .32s var(--btn-ease) forwards;
+}
+@keyframes btn-check { to { transform: rotate(45deg) scale(1); } }
+
+/* Error: a short shake and a red edge */
+.btn.is-error { border-color: var(--red) !important; animation: btn-shake .36s ease; }
+@keyframes btn-shake { 20%, 60% { translate: -3px 0; } 40%, 80% { translate: 3px 0; } }
 @keyframes spin { to { transform: rotate(360deg); } }
 .actions { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
 .inline { display: inline; margin: 0; }
@@ -2052,9 +2191,6 @@ form.ua-card .ua-card-head:not(:first-child) { margin-top: 10px; padding-top: 22
 .al-dialog[open] { display: flex; flex-direction: column; }
 .al-dialog-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 18px 24px; border-bottom: 1px solid var(--line); }
 .al-dialog-head h2 { margin: 0; font-size: 1.45rem; }
-.al-dialog-close { display: inline-grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; border: 1px solid var(--line-strong); background: transparent; color: var(--text-2); cursor: pointer; }
-.al-dialog-close:hover { color: var(--gold); border-color: var(--gold); }
-.al-dialog-close .icon { width: 16px; height: 16px; }
 .al-dialog-body { padding: 20px 24px 24px; overflow-y: auto; }
 .al-dialog-state { display: grid; justify-items: center; gap: 12px; padding: 40px 12px; text-align: center; color: var(--text-2); }
 .al-dialog-state p { margin: 0; }
@@ -2112,4 +2248,62 @@ form.ua-card .ua-card-head:not(:first-child) { margin-top: 10px; padding-top: 22
     .al-desc span { -webkit-line-clamp: 4; }
     .al-detail-grid { grid-template-columns: minmax(0, 1fr); }
     .al-dialog-body { padding: 16px; }
+}
+
+/* ---------- Button system: shared controls that are not .btn take the same tokens ----------
+   Dropdown triggers and toggles behave like the frosted-glass secondary button; text links with an icon
+   like the tertiary button; the pager like small glass buttons. */
+.nav-toggle, .toolbar-toggle {
+    min-height: var(--btn-h); border-color: var(--btn-glass-border); background: var(--btn-glass-bg); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+    transition: transform var(--btn-dur) var(--btn-ease), background-color var(--btn-dur) var(--btn-ease), border-color var(--btn-dur) var(--btn-ease), box-shadow var(--btn-dur) var(--btn-ease);
+}
+.nav-toggle:focus-visible, .toolbar-toggle:focus-visible, .sidebar-collapse:focus-visible, .link-icon:focus-visible, .ss-filter-clear:focus-visible,
+.link-button:focus-visible, .pager a:focus-visible, .demo-account:focus-visible, .password-toggle:focus-visible { outline: none; box-shadow: var(--btn-focus); }
+.nav-toggle:active, .toolbar-toggle:active, .sidebar-collapse:active, .pager a:active { transform: var(--btn-press); }
+@media (hover: hover) {
+    .nav-toggle:hover, .toolbar-toggle:hover { border-color: var(--gold); background-color: var(--btn-glass-bg-hover); }
+    .toolbar-toggle:hover .icon { transform: scale(1.08); }
+    .sidebar-collapse:hover .icon { transform: scale(1.08); }
+}
+.toolbar-toggle .icon { transition: transform var(--btn-dur) var(--btn-ease); }
+.sidebar-collapse { transition: transform var(--btn-dur) var(--btn-ease), background-color var(--btn-dur) var(--btn-ease), border-color var(--btn-dur) var(--btn-ease); }
+
+/* Tertiary links: "See all", "Materials", "Manage access" in text form */
+.link-icon { min-height: 32px; margin: -4px -8px; padding: 4px 8px; border-radius: 8px; font-weight: 600; color: var(--gold-soft);
+    transition: background-color var(--btn-dur) var(--btn-ease), color var(--btn-dur) var(--btn-ease); }
+.link-icon .icon { transition: transform var(--btn-dur) var(--btn-ease); }
+@media (hover: hover) {
+    .link-icon:hover { color: var(--gold); background: rgba(212, 175, 55, .08); text-decoration: underline; text-underline-offset: 4px; }
+}
+.ss-filter-clear { min-height: 36px; padding: 0 10px; border-radius: 8px; color: var(--gold-soft); font-weight: 600;
+    transition: background-color var(--btn-dur) var(--btn-ease), color var(--btn-dur) var(--btn-ease); }
+@media (hover: hover) { .ss-filter-clear:hover { color: var(--gold); background: rgba(212, 175, 55, .08); } }
+
+/* Small destructive text action ("Cancel registration", "Remove") */
+.link-button { display: inline-flex; align-items: center; min-height: 28px; padding: 2px 6px; border-radius: 6px; color: #D9958D;
+    transition: background-color var(--btn-dur) var(--btn-ease), color var(--btn-dur) var(--btn-ease); }
+.pass-card .link-button { color: #E4A49C; }
+@media (hover: hover) { .link-button:hover, .pass-card .link-button:hover { color: #FFC2BA; background: rgba(240, 138, 128, .1); } }
+
+/* Pager: small glass buttons */
+.pager { gap: 14px; }
+.pager a, .pager .disabled { min-height: var(--btn-h-sm); padding: 0 16px; border-radius: var(--btn-radius); border: 1px solid var(--btn-glass-border);
+    background: var(--btn-glass-bg); color: var(--gold); font-size: var(--btn-font-sm);
+    transition: transform var(--btn-dur) var(--btn-ease), background-color var(--btn-dur) var(--btn-ease), border-color var(--btn-dur) var(--btn-ease); }
+.pager .disabled { border-color: var(--hairline); background: transparent; color: #8A8A8A; cursor: not-allowed; }
+@media (hover: hover) { .pager a:hover { border-color: var(--gold); background-color: var(--btn-glass-bg-hover); transform: var(--btn-lift); } }
+
+/* Row actions in tables: buttons sit side by side and wrap cleanly */
+.row-actions { display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px 8px; }
+.row-actions form { display: inline-flex; margin: 0; }
+
+/* Form footers: the main action first, Cancel as a tertiary action beside it */
+.actions .btn-ghost { margin-left: 2px; }
+
+@media (prefers-reduced-motion: reduce) {
+    .btn::before { display: none; }
+    .btn:hover, .btn:active, .pager a:hover, .nav-toggle:active, .toolbar-toggle:active { transform: none !important; }
+    .btn:hover .icon, .link-icon:hover .icon, .toolbar-toggle:hover .icon { transform: none !important; }
+    .btn.is-error { animation: none; }
+    .btn.is-success::after { transform: rotate(45deg) scale(1); animation: none; }
 }

@@ -100,6 +100,8 @@
                     ? data.attendee.name + (data.attendee.company ? ' · ' + data.attendee.company : '')
                     : null;
                 show(data.tone || 'bad', data.instruction || 'DO NOT LET IN', who, data.message);
+                // A ticket checked by hand gets its answer on the Find button too: a check mark, or a short shake.
+                if (!fromCamera) { if (data.authorized) { buttons.success(findButton); } else { buttons.error(findButton); } }
                 if (data.activity) updateActivity(data.activity);
                 if (fromCamera) holdUntil = Date.now() + RESULT_HOLD;
                 document.getElementById('count-in').textContent = data.event.checked_in;
@@ -115,8 +117,12 @@
             .then(function () { busy = false; });
     }
 
+    var findButton = document.getElementById('manual-find');
+    var buttons = (window.GTAVM && window.GTAVM.buttons) || { loading: function () {}, success: function () {}, error: function () {} };
+
     function search(term) {
         matches.replaceChildren(el('p', 'muted small', 'Searching…'));
+        buttons.loading(findButton, true);
         var query = '?event_id=' + encodeURIComponent(config.eventId) + '&q=' + encodeURIComponent(term);
 
         fetch(config.searchUrl + query, { headers: { 'Accept': 'application/json' } })
@@ -125,9 +131,11 @@
             })
             .then(function (res) {
                 if (!res.ok) {
+                    buttons.error(findButton);
                     matches.replaceChildren(el('p', 'error', res.data.message || 'Search failed. Try again.'));
                     return;
                 }
+                buttons.loading(findButton, false);
                 if (!res.data.data.length) {
                     matches.replaceChildren(el('p', 'muted small', 'No ticket holder for this event matches "' + term + '".'));
                     return;
@@ -142,8 +150,9 @@
                     if (person.checked_in_at) {
                         item.appendChild(el('span', 'badge badge-inside', 'Inside since ' + clock(new Date(person.checked_in_at))));
                     } else {
-                        var button = el('button', 'btn btn-sm btn-primary', 'Let in');
+                        var button = el('button', 'btn btn-sm btn-success', 'Let in');
                         button.type = 'button';
+                        button.setAttribute('aria-label', 'Let in ' + person.name);
                         button.addEventListener('click', function () {
                             lastCode = null;
                             matches.replaceChildren();
@@ -156,6 +165,7 @@
                 matches.replaceChildren(list);
             })
             .catch(function () {
+                buttons.error(findButton);
                 matches.replaceChildren(el('p', 'error', 'No connection to the server.'));
             });
     }

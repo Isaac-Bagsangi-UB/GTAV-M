@@ -52,7 +52,7 @@
             <div class="toolbar-actions">
                 <button class="btn btn-primary btn-sm" type="submit">Apply</button>
                 @if ($filtered)
-                    <a href="{{ route('registrations.index', array_filter(['show' => $show === 'upcoming' ? null : $show])) }}">Clear</a>
+                    <a class="btn btn-ghost btn-sm" href="{{ route('registrations.index', array_filter(['show' => $show === 'upcoming' ? null : $show])) }}">Clear</a>
                 @endif
             </div>
         @endcomponent

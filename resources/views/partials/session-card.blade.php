@@ -67,7 +67,7 @@
                                 <strong>{{ $material->title }}</strong>
                                 <span>{{ $material->original_name }} · {{ $material->sizeLabel() }}</span>
                             </a>
-                            <form method="POST" action="{{ route('materials.destroy', $material) }}" data-confirm="Remove this file?">
+                            <form method="POST" action="{{ route('materials.destroy', $material) }}" data-confirm="Remove this file? Attendees will no longer be able to download it." data-confirm-action="Remove file">
                                 @csrf
                                 @method('DELETE')
                                 <button class="link-button" type="submit">Remove</button>
@@ -84,7 +84,7 @@
                 <input id="title-{{ $session->id }}" name="title" required maxlength="160" placeholder="Title, e.g. Slides">
                 <label class="sr-only" for="file-{{ $session->id }}">File (up to 20 MB)</label>
                 <input id="file-{{ $session->id }}" type="file" name="file" required>
-                <button class="btn btn-sm btn-primary" type="submit">Upload</button>
+                <button class="btn btn-sm btn-primary" type="submit">@include('partials.icon', ['name' => 'upload'])Upload</button>
             </form>
             <p class="hint">PDF, Office, ZIP, text or images, up to 20 MB.</p>
         </div>

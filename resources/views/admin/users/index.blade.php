@@ -10,8 +10,9 @@
             <h1>Users and roles</h1>
             <p class="muted">You manage access: roles, chapters and whether an account can sign in. People keep their own names, contact details and passwords up to date from their profile.</p>
         </div>
-        <a class="btn btn-primary" href="{{ route('admin.users.create') }}">New account</a>
+        <a class="btn btn-primary has-fab" href="{{ route('admin.users.create') }}">@include('partials.icon', ['name' => 'plus'])New account</a>
     </div>
+    @include('partials.fab', ['href' => route('admin.users.create'), 'label' => 'New account'])
 
     <form class="toolbar" method="GET" data-clean-query action="{{ route('admin.users.index') }}" aria-label="Search and filter users">
         <div class="toolbar-search">
@@ -32,9 +33,9 @@
                 @endforeach
             </select>
             <div class="toolbar-actions">
-                <button class="btn btn-dark btn-sm" type="submit">Filter</button>
+                <button class="btn btn-sm" type="submit">@include('partials.icon', ['name' => 'filter'])Filter</button>
                 @if (request()->hasAny(['q', 'role', 'status']))
-                    <a href="{{ route('admin.users.index') }}">Clear</a>
+                    <a class="btn btn-ghost btn-sm" href="{{ route('admin.users.index') }}">Clear</a>
                 @endif
             </div>
         @endcomponent
@@ -66,21 +67,21 @@
                             @endif
                         </td>
                         <td class="right nowrap">
-                            <div class="users-actions">
-                                <a class="link-icon" href="{{ route('admin.users.edit', $user) }}">@include('partials.icon', ['name' => 'shield'])Manage access</a>
+                            <div class="users-actions row-actions">
+                                <a class="btn btn-sm" href="{{ route('admin.users.edit', $user) }}" aria-label="Manage access for {{ $user->name }}">@include('partials.icon', ['name' => 'shield'])Manage access</a>
                                 @unless ($user->is(auth()->user()))
                                     @if ($user->isActive())
                                         <form class="inline" method="POST" action="{{ route('admin.users.deactivate', $user) }}"
-                                              data-confirm="Deactivate {{ $user->name }}? They will be signed out and unable to sign in. Their registrations and history are kept, and you can reactivate them at any time.">
+                                              data-confirm="Deactivate {{ $user->name }}? They will be signed out and unable to sign in. Their registrations and history are kept, and you can reactivate them at any time." data-confirm-action="Deactivate">
                                             @csrf
                                             @method('PATCH')
-                                            <button class="btn btn-sm btn-danger" type="submit">Deactivate</button>
+                                            <button class="btn btn-sm btn-danger" type="submit" aria-label="Deactivate {{ $user->name }}">@include('partials.icon', ['name' => 'lock'])Deactivate</button>
                                         </form>
                                     @else
                                         <form class="inline" method="POST" action="{{ route('admin.users.reactivate', $user) }}">
                                             @csrf
                                             @method('PATCH')
-                                            <button class="btn btn-sm" type="submit">Reactivate</button>
+                                            <button class="btn btn-sm btn-success" type="submit" aria-label="Reactivate {{ $user->name }}">@include('partials.icon', ['name' => 'check'])Reactivate</button>
                                         </form>
                                     @endif
                                 @endunless

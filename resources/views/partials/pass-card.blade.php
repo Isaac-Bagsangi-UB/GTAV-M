@@ -38,7 +38,7 @@
             </ul>
             @if ($registration->canCancel())
                 <form class="pass-card-cancel" method="POST" action="{{ route('registrations.destroy', $registration) }}"
-                      data-confirm="Cancel your registration for this event?">
+                      data-confirm="Cancel your registration for this event? Your seat is released to other attendees." data-confirm-action="Cancel registration">
                     @csrf
                     @method('DELETE')
                     <button class="link-button" type="submit">Cancel registration</button>

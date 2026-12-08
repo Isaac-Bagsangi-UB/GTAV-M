@@ -43,7 +43,7 @@
             <form id="manual-form" class="manual" autocomplete="off" data-no-loading>
                 <input id="manual-code" name="code" placeholder="Name or ticket code"
                     aria-label="Attendee name or ticket code" maxlength="64">
-                <button class="btn btn-dark" type="submit">Find</button>
+                <button class="btn btn-primary" type="submit" id="manual-find">@include('partials.icon', ['name' => 'search'])Find</button>
             </form>
             <div id="matches" aria-live="polite"></div>
 
@@ -64,6 +64,6 @@
 @if ($event)
     @push('scripts')
         <script src="{{ asset('js/vendor/html5-qrcode.min.js') }}" defer></script>
-        <script src="{{ asset('js/scanner.js') }}?v=5" defer></script>
+        <script src="{{ asset('js/scanner.js') }}?v=6" defer></script>
     @endpush
 @endif

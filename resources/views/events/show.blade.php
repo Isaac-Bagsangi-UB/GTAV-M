@@ -34,7 +34,7 @@
             @endif
         </div>
         @can('manage-event', $event)
-            <a class="btn" href="{{ route('manage.events.show', $event) }}">Manage this event</a>
+            <a class="btn" href="{{ route('manage.events.show', $event) }}">@include('partials.icon', ['name' => 'edit'])Manage this event</a>
         @endcan
     </div>
 
@@ -129,7 +129,7 @@
                                         <strong>{{ $material->title }}</strong>
                                         <div class="muted small">{{ $material->original_name }} · {{ $material->sizeLabel() }}</div>
                                     </div>
-                                    <a class="btn btn-sm" data-download href="{{ route('materials.download', $material) }}">Download</a>
+                                    <a class="btn btn-sm" data-download href="{{ route('materials.download', $material) }}" aria-label="Download {{ $material->title }}">@include('partials.icon', ['name' => 'download'])Download</a>
                                 </li>
                             @endforeach
                         </ul>
@@ -166,7 +166,7 @@
                     <div class="flash flash-success" style="margin-bottom:12px">
                         You are registered. Reference <strong class="mono">{{ $registration->reference_code }}</strong>
                     </div>
-                    <a class="btn btn-primary" data-download href="{{ route('registrations.pass', $registration) }}">Download entry pass (PDF)</a>
+                    <a class="btn btn-primary" data-download href="{{ route('registrations.pass', $registration) }}">@include('partials.icon', ['name' => 'download'])Download entry pass (PDF)</a>
                     <p class="small" style="margin-top:10px"><a href="{{ route('registrations.index') }}">Go to my passes</a></p>
                 @elseif (! $user)
                     @if ($state === 'open')
@@ -179,7 +179,7 @@
                     @if ($state === 'open')
                         <form method="POST" action="{{ route('registrations.store', $event) }}">
                             @csrf
-                            <button class="btn btn-primary" type="submit">Register for {{ $event->priceLabel() }}</button>
+                            <button class="btn btn-primary" type="submit">@include('partials.icon', ['name' => 'ticket'])Register for {{ $event->priceLabel() }}</button>
                         </form>
                         <p class="muted small" style="margin-top:10px">Registration closes {{ $event->registration_closes_at->format('M j, g:i A') }}.</p>
                     @else

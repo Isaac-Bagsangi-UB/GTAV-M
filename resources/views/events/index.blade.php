@@ -77,7 +77,7 @@
                     <div class="toolbar-actions">
                         <button class="btn btn-primary btn-sm" type="submit">Apply</button>
                         @if (count($chips))
-                            <a href="{{ route('events.index') }}">Clear all</a>
+                            <a class="btn btn-ghost btn-sm" href="{{ route('events.index') }}">Clear all</a>
                         @endif
                     </div>
                 @endcomponent

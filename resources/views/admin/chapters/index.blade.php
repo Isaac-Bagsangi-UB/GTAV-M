@@ -9,8 +9,9 @@
             <div class="eyebrow">Administration</div>
             <h1>Regional chapters</h1>
         </div>
-        <a class="btn btn-primary" href="{{ route('admin.chapters.create') }}">New chapter</a>
+        <a class="btn btn-primary has-fab" href="{{ route('admin.chapters.create') }}">@include('partials.icon', ['name' => 'plus'])New chapter</a>
     </div>
+    @include('partials.fab', ['href' => route('admin.chapters.create'), 'label' => 'New chapter'])
 
     @if ($rows->isEmpty())
         <div class="empty">No chapters yet.</div>
@@ -32,9 +33,11 @@
                             <td class="num">{{ number_format($row['tickets']) }}</td>
                             <td class="num">${{ number_format($row['revenue'], 2) }}</td>
                             <td class="right nowrap">
-                                <a href="{{ route('manage.dashboard', ['chapter' => $row['id']]) }}">Performance</a> ·
-                                <a href="{{ route('admin.matrix', ['chapter' => $row['id']]) }}">Participation</a> ·
-                                <a href="{{ route('admin.chapters.edit', $row['id']) }}">Edit</a>
+                                <div class="row-actions">
+                                    <a class="btn btn-ghost btn-sm" href="{{ route('manage.dashboard', ['chapter' => $row['id']]) }}">Performance</a>
+                                    <a class="btn btn-ghost btn-sm" href="{{ route('admin.matrix', ['chapter' => $row['id']]) }}">Participation</a>
+                                    <a class="btn btn-sm" href="{{ route('admin.chapters.edit', $row['id']) }}" aria-label="Edit {{ $row['name'] }}">@include('partials.icon', ['name' => 'edit'])Edit</a>
+                                </div>
                             </td>
                         </tr>
                     @endforeach

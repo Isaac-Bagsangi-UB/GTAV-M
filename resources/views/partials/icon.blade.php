@@ -1,6 +1,7 @@
 {{--
     One line-icon set for the whole site (24 px grid, 1.6 stroke, round caps), so every icon matches.
     Usage: @include('partials.icon', ['name' => 'calendar', 'class' => 'icon-lg'])
+    Each icon also gets the class icon-{name}, so buttons can move it in its own direction on hover (arrows slide, downloads drop).
     Icons are decorative: the text next to them carries the meaning, so they are hidden from screen readers.
 --}}
 @php
@@ -42,7 +43,11 @@
         'prev' => '<path d="M14.5 6l-6 6 6 6"/>',
         'refresh' => '<path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M19.5 4.5v4h-4"/>',
         'alert' => '<path d="M12 4.2l8.6 15H3.4z"/><path d="M12 10v4.2M12 17v.1"/>',
+        'edit' => '<path d="M4.5 19.5l1-4.2L15.8 5a2 2 0 0 1 2.8 0l.4.4a2 2 0 0 1 0 2.8L8.7 18.5z"/><path d="M13.8 7l3.2 3.2M4.5 19.5h15"/>',
+        'plus' => '<path d="M12 5v14M5 12h14"/>',
+        'trash' => '<path d="M4.5 7h15M9.5 7V5.2A1.2 1.2 0 0 1 10.7 4h2.6a1.2 1.2 0 0 1 1.2 1.2V7M6.5 7l.9 12a1.5 1.5 0 0 0 1.5 1.4h6.2a1.5 1.5 0 0 0 1.5-1.4l.9-12"/><path d="M10.2 11v5.5M13.8 11v5.5"/>',
+        'upload' => '<path d="M12 15.5V4.5M7.5 9L12 4.5 16.5 9M5 19.5h14"/>',
         'lock' => '<rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5M12 14.5v2.5"/>',
     ];
 @endphp
-<svg class="icon {{ $class ?? '' }}" viewBox="0 0 24 24" aria-hidden="true" focusable="false">{!! $paths[$name] ?? $paths['file'] !!}</svg>
+<svg class="icon icon-{{ isset($paths[$name]) ? $name : 'file' }} {{ $class ?? '' }}" viewBox="0 0 24 24" aria-hidden="true" focusable="false">{!! $paths[$name] ?? $paths['file'] !!}</svg>

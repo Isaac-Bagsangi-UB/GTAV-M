@@ -23,8 +23,8 @@
             <div class="muted small" style="margin-top:8px">{{ $event->chapter->name }} · {{ $event->dateRange() }} · {{ $event->venue }}@if ($event->city), {{ $event->city }}@endif</div>
         </div>
         <div class="actions">
-            <a class="btn" href="{{ route('events.show', $event) }}">Public page</a>
-            <a class="btn btn-dark" href="{{ route('manage.events.edit', $event) }}">Edit</a>
+            <a class="btn" href="{{ route('events.show', $event) }}">@include('partials.icon', ['name' => 'eye'])Public page</a>
+            <a class="btn btn-primary" href="{{ route('manage.events.edit', $event) }}">@include('partials.icon', ['name' => 'edit'])Edit event</a>
         </div>
     </div>
 
@@ -101,10 +101,10 @@
                                 <strong>{{ $speaker->name }}</strong>
                                 <div class="muted small">{{ $speaker->pivot->topic ?: $speaker->company }}</div>
                             </div>
-                            <form class="inline" method="POST" action="{{ route('manage.events.speakers.destroy', [$event, $speaker]) }}">
+                            <form class="inline" method="POST" action="{{ route('manage.events.speakers.destroy', [$event, $speaker]) }}" data-confirm="Remove {{ $speaker->name }} from this event?" data-confirm-action="Remove speaker">
                                 @csrf
                                 @method('DELETE')
-                                <button class="btn btn-sm btn-danger" type="submit">Remove</button>
+                                <button class="btn btn-sm btn-danger" type="submit" aria-label="Remove {{ $speaker->name }}">@include('partials.icon', ['name' => 'close'])Remove</button>
                             </form>
                         </li>
                     @endforeach
@@ -127,7 +127,7 @@
                         <label for="topic">Topic (optional)</label>
                         <input id="topic" name="topic" maxlength="160">
                     </div>
-                    <button class="btn btn-sm btn-dark" type="submit">Assign</button>
+                    <button class="btn btn-sm btn-primary" type="submit">@include('partials.icon', ['name' => 'mic'])Assign speaker</button>
                 </form>
             @endif
         </div>
@@ -143,10 +143,10 @@
                                 <a data-download href="{{ route('materials.download', $material) }}"><strong>{{ $material->title }}</strong></a>
                                 <div class="muted small">{{ $material->original_name }} · {{ $material->sizeLabel() }} · {{ $material->uploader->name }}</div>
                             </div>
-                            <form class="inline" method="POST" action="{{ route('materials.destroy', $material) }}" data-confirm="Remove this file?">
+                            <form class="inline" method="POST" action="{{ route('materials.destroy', $material) }}" data-confirm="Remove this file? Attendees will no longer be able to download it." data-confirm-action="Remove file">
                                 @csrf
                                 @method('DELETE')
-                                <button class="btn btn-sm btn-danger" type="submit">Remove</button>
+                                <button class="btn btn-sm btn-danger" type="submit" aria-label="Remove {{ $material->title }}">@include('partials.icon', ['name' => 'trash'])Remove</button>
                             </form>
                         </li>
                     @endforeach
@@ -166,7 +166,7 @@
                     <div class="hint">PDF, Office files, images or ZIP, up to 20 MB.</div>
                     @error('file') <div class="error">{{ $message }}</div> @enderror
                 </div>
-                <button class="btn btn-sm btn-dark" type="submit">Upload</button>
+                <button class="btn btn-sm btn-primary" type="submit">@include('partials.icon', ['name' => 'upload'])Upload</button>
             </form>
         </div>
     </div>

@@ -170,15 +170,15 @@
 
         <div class="actions">
             <button class="btn btn-primary" type="submit">{{ $event->exists ? 'Save changes' : 'Create event' }}</button>
-            <a href="{{ $event->exists ? route('manage.events.show', $event) : route('manage.events.index') }}">Cancel</a>
+            <a class="btn btn-ghost" href="{{ $event->exists ? route('manage.events.show', $event) : route('manage.events.index') }}">Cancel</a>
         </div>
     </form>
 
     @if ($event->exists)
-        <form method="POST" action="{{ route('manage.events.destroy', $event) }}" data-confirm="Delete this event permanently?">
+        <form method="POST" action="{{ route('manage.events.destroy', $event) }}" data-confirm="Delete this event permanently? This cannot be undone." data-confirm-action="Delete event">
             @csrf
             @method('DELETE')
-            <button class="btn btn-sm btn-danger" type="submit">Delete event</button>
+            <button class="btn btn-sm btn-danger" type="submit">@include('partials.icon', ['name' => 'trash'])Delete event</button>
         </form>
     @endif
 @endsection
