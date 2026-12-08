@@ -159,7 +159,7 @@
             @if ($narrowed)
                 <strong>No activity matches these filters.</strong>
                 <span>Try a wider date range or fewer filters.</span>
-                <a class="btn btn-sm" href="{{ route('admin.audit-log') }}">Clear filters</a>
+                <a class="btn btn-sm" href="{{ route('admin.audit-log') }}">@include('partials.icon', ['name' => 'close'])Clear filters</a>
             @else
                 <strong>Nothing has been recorded yet.</strong>
                 <span>Sign-ins, changes, downloads and refused requests appear here as soon as they happen.</span>
@@ -234,7 +234,7 @@
     <dialog class="dialog al-dialog" id="audit-dialog" aria-labelledby="audit-dialog-title">
         <div class="al-dialog-head">
             <h2 id="audit-dialog-title">Activity details</h2>
-            <button class="al-dialog-close" type="button" data-dialog-close aria-label="Close">@include('partials.icon', ['name' => 'close'])</button>
+            <button class="btn btn-icon btn-sm" type="button" data-dialog-close aria-label="Close details">@include('partials.icon', ['name' => 'close'])</button>
         </div>
         <div class="al-dialog-body" data-dialog-body aria-live="polite"></div>
     </dialog>

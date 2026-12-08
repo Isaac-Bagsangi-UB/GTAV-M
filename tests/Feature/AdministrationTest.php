@@ -142,4 +142,18 @@ class AdministrationTest extends TestCase
             ->assertSee('<span class="sr-only">Checked in</span>', false)
             ->assertDontSee('&#10003;', false);
     }
+
+    public function test_removing_a_speaker_or_a_file_asks_for_confirmation_first(): void
+    {
+        $event = Event::factory()->create();
+        $speaker = User::factory()->speaker()->create(['first_name' => 'Rosa', 'last_name' => 'Lind']);
+        $event->speakers()->attach($speaker, ['topic' => 'Ports']);
+        $event->materials()->create(['uploaded_by' => $speaker->id, 'title' => 'Slides', 'path' => 'materials/x.pdf', 'original_name' => 'x.pdf', 'size' => 10]);
+
+        $this->actingAs(User::factory()->chapterManager($event->chapter)->create())
+            ->get(route('manage.events.show', $event))
+            ->assertOk()
+            ->assertSee('data-confirm="Remove Rosa Lind from this event?" data-confirm-action="Remove speaker"', false)
+            ->assertSee('data-confirm-action="Remove file"', false);
+    }
 }

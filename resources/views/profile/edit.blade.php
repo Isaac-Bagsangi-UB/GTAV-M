@@ -29,7 +29,7 @@
                 @error('photo', 'photo') <div class="error">{{ $message }}</div> @enderror
             </form>
             @if ($user->photo_path)
-                <form method="POST" action="{{ route('profile.photo.destroy') }}" data-confirm="Remove your profile picture?">
+                <form method="POST" action="{{ route('profile.photo.destroy') }}" data-confirm="Remove your profile picture?" data-confirm-action="Remove picture">
                     @csrf
                     @method('DELETE')
                     <button class="link-button" type="submit">Remove picture</button>
@@ -135,7 +135,7 @@
                     </div>
                 </fieldset>
                 <div class="actions">
-                    <button class="btn" type="submit">Change password</button>
+                    <button class="btn btn-primary" type="submit">@include('partials.icon', ['name' => 'lock'])Change password</button>
                 </div>
             </form>
         </div>

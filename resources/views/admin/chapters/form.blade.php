@@ -39,15 +39,15 @@
 
         <div class="actions">
             <button class="btn btn-primary" type="submit">{{ $chapter->exists ? 'Save changes' : 'Create chapter' }}</button>
-            <a href="{{ route('admin.chapters.index') }}">Cancel</a>
+            <a class="btn btn-ghost" href="{{ route('admin.chapters.index') }}">Cancel</a>
         </div>
     </form>
 
     @if ($chapter->exists)
-        <form method="POST" action="{{ route('admin.chapters.destroy', $chapter) }}" data-confirm="Delete this chapter?">
+        <form method="POST" action="{{ route('admin.chapters.destroy', $chapter) }}" data-confirm="Delete this chapter? This cannot be undone." data-confirm-action="Delete chapter">
             @csrf
             @method('DELETE')
-            <button class="btn btn-sm btn-danger" type="submit">Delete chapter</button>
+            <button class="btn btn-sm btn-danger" type="submit">@include('partials.icon', ['name' => 'trash'])Delete chapter</button>
         </form>
     @endif
 @endsection

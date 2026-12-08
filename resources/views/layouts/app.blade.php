@@ -35,8 +35,8 @@
     {{-- Fonts are self-hosted: no third-party request, and the two main faces start loading at once. --}}
     <link rel="preload" href="{{ asset('fonts/inter-latin.woff') }}" as="font" type="font/woff" crossorigin>
     <link rel="preload" href="{{ asset('fonts/cormorant-garamond-latin.woff') }}" as="font" type="font/woff" crossorigin>
-    <link rel="stylesheet" href="{{ asset('css/app.css') }}?v=75">
-    <script src="{{ asset('js/app.js') }}?v=23" defer></script>
+    <link rel="stylesheet" href="{{ asset('css/app.css') }}?v=76">
+    <script src="{{ asset('js/app.js') }}?v=24" defer></script>
     @auth
         {{-- Applies the folded sidebar before the first paint, so it does not open and then snap shut. --}}
         {{-- Folded when the person chose it, or by default on screens narrower than 1280 px until they unfold it. --}}
@@ -209,6 +209,7 @@
 
         @yield('content')
     </main>
+    @stack('fab')
 
     <footer class="footer">
         <div class="container footer-inner">
@@ -233,8 +234,8 @@
         <h2 id="confirm-title">Please confirm</h2>
         <p id="confirm-message"></p>
         <div class="actions">
-            <button class="btn" type="button" id="confirm-cancel">Go back</button>
-            <button class="btn btn-primary" type="button" id="confirm-ok">Yes, continue</button>
+            <button class="btn" type="button" id="confirm-cancel">@include('partials.icon', ['name' => 'back'])Go back</button>
+            <button class="btn btn-danger" type="button" id="confirm-ok">Yes, continue</button>
         </div>
     </dialog>
 

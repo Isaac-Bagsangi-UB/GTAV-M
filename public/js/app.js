@@ -25,6 +25,33 @@
     // Coming back with the browser's Back button restores a clean page.
     window.addEventListener('pageshow', stopProgress);
 
+    /* ---- Button states for actions that finish without loading a new page (gate scanner, dialogs) ----
+       GTAVM.buttons.loading(button, true|false), .success(button), .error(button). The text never changes,
+       so screen readers keep the same name; aria-busy tells them the button is working. */
+    window.GTAVM = window.GTAVM || {};
+    window.GTAVM.buttons = {
+        loading: function (button, on) {
+            if (!button) return;
+            button.classList.toggle('is-loading', !!on);
+            if (on) { button.setAttribute('aria-busy', 'true'); } else { button.removeAttribute('aria-busy'); }
+        },
+        success: function (button) {
+            if (!button) return;
+            this.loading(button, false);
+            button.classList.remove('is-error');
+            button.classList.add('is-success');
+            setTimeout(function () { button.classList.remove('is-success'); }, 1200);
+        },
+        error: function (button) {
+            if (!button) return;
+            this.loading(button, false);
+            button.classList.remove('is-error');
+            void button.offsetWidth;
+            button.classList.add('is-error');
+            setTimeout(function () { button.classList.remove('is-error'); }, 1600);
+        }
+    };
+
     /* ---- Account menu beside the logo: closes on a click elsewhere or Escape, and opening it closes the mobile menu ---- */
     var profile = document.querySelector('[data-nav-profile]');
     if (profile) {
@@ -430,7 +457,10 @@
             if (dialog && typeof dialog.showModal === 'function') {
                 pendingForm = form;
                 document.getElementById('confirm-message').textContent = message;
+                // The red button names what will happen ("Deactivate", "Delete event"); "Go back" has the focus.
+                document.getElementById('confirm-ok').textContent = form.getAttribute('data-confirm-action') || 'Yes, continue';
                 dialog.showModal();
+                document.getElementById('confirm-cancel').focus();
             } else if (window.confirm(message)) {
                 form.dataset.confirmed = 'yes';
                 form.submit();

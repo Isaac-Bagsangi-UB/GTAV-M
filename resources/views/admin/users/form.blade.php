@@ -110,8 +110,8 @@
                 </div>
 
                 <div class="actions">
-                    <button class="btn btn-primary" type="submit">{{ $user->exists ? 'Save access' : 'Create and send invite' }}</button>
-                    <a href="{{ route('admin.users.index') }}">Cancel</a>
+                    <button class="btn btn-primary" type="submit">@include('partials.icon', ['name' => 'check']){{ $user->exists ? 'Save access' : 'Create and send invite' }}</button>
+                    <a class="btn btn-ghost" href="{{ route('admin.users.index') }}">Cancel</a>
                 </div>
             </form>
         </div>
@@ -125,7 +125,7 @@
                     <p class="muted small">Locked out? Send {{ $user->first_name }} the same single-use link as "Forgot password". It expires after 60 minutes.</p>
                     <form method="POST" action="{{ route('admin.users.password-reset', $user) }}">
                         @csrf
-                        <button class="btn btn-sm" type="submit" @disabled(! $user->isActive())>Send reset link</button>
+                        <button class="btn btn-sm" type="submit" @disabled(! $user->isActive())>@include('partials.icon', ['name' => 'mail'])Send reset link</button>
                     </form>
                 </section>
 
@@ -136,17 +136,17 @@
                     @if ($user->isActive())
                         <p class="muted small">Deactivating signs {{ $user->first_name }} out everywhere and stops them signing in. Their registrations, certificates and history are kept, and you can reactivate them at any time.</p>
                         <form method="POST" action="{{ route('admin.users.deactivate', $user) }}"
-                              data-confirm="Deactivate {{ $user->name }}? They will be signed out and unable to sign in.">
+                              data-confirm="Deactivate {{ $user->name }}? They will be signed out and unable to sign in." data-confirm-action="Deactivate">
                             @csrf
                             @method('PATCH')
-                            <button class="btn btn-sm btn-danger" type="submit">Deactivate account</button>
+                            <button class="btn btn-sm btn-danger" type="submit">@include('partials.icon', ['name' => 'lock'])Deactivate account</button>
                         </form>
                     @else
                         <p class="muted small">This account cannot sign in. Reactivating restores access with the same role, chapter and history.</p>
                         <form method="POST" action="{{ route('admin.users.reactivate', $user) }}">
                             @csrf
                             @method('PATCH')
-                            <button class="btn btn-sm btn-primary" type="submit">Reactivate account</button>
+                            <button class="btn btn-sm btn-success" type="submit">@include('partials.icon', ['name' => 'check'])Reactivate account</button>
                         </form>
                     @endif
                 </section>

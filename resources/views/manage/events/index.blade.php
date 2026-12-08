@@ -9,8 +9,9 @@
             <div class="eyebrow">{{ auth()->user()->isAdmin() ? 'All chapters' : auth()->user()->chapter?->name }}</div>
             <h1>Manage events</h1>
         </div>
-        <a class="btn btn-primary" href="{{ route('manage.events.create') }}">New event</a>
+        <a class="btn btn-primary has-fab" href="{{ route('manage.events.create') }}">@include('partials.icon', ['name' => 'plus'])New event</a>
     </div>
+    @include('partials.fab', ['href' => route('manage.events.create'), 'label' => 'New event'])
 
     <form class="toolbar" method="GET" data-clean-query action="{{ route('manage.events.index') }}" aria-label="Search and filter events">
         <div class="toolbar-search">
@@ -25,9 +26,9 @@
                 @endforeach
             </select>
             <div class="toolbar-actions">
-                <button class="btn btn-dark btn-sm" type="submit">Filter</button>
+                <button class="btn btn-sm" type="submit">@include('partials.icon', ['name' => 'filter'])Filter</button>
                 @if (request()->hasAny(['q', 'status']))
-                    <a href="{{ route('manage.events.index') }}">Clear</a>
+                    <a class="btn btn-ghost btn-sm" href="{{ route('manage.events.index') }}">Clear</a>
                 @endif
             </div>
         @endcomponent
@@ -64,7 +65,7 @@
                             <td><span class="badge badge-{{ $event->registrationState() }}">{{ $event->stateLabel() }}</span></td>
                             <td class="num">{{ number_format($event->confirmed_registrations_count) }} / {{ number_format($event->capacity) }}</td>
                             <td class="num">${{ number_format((float) $event->revenue, 2) }}</td>
-                            <td class="right nowrap"><a href="{{ route('manage.events.edit', $event) }}">Edit</a></td>
+                            <td class="right nowrap"><a class="btn btn-sm" href="{{ route('manage.events.edit', $event) }}" aria-label="Edit {{ $event->title }}">@include('partials.icon', ['name' => 'edit'])Edit</a></td>
                         </tr>
                     @endforeach
                 </tbody>
