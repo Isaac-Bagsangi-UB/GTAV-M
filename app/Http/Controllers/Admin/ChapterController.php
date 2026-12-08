@@ -26,7 +26,7 @@ class ChapterController extends Controller
     public function store(Request $request): RedirectResponse
     {
         $chapter = Chapter::create($this->validated($request));
-        AuditLog::record('chapter.created', 'Created chapter '.$chapter->name.' ('.$chapter->code.')');
+        AuditLog::record('chapter.created', 'Created chapter '.$chapter->name.' ('.$chapter->code.')', subject: $chapter, new: $chapter->only(['name', 'code']));
 
         return redirect()->route('admin.chapters.index')->with('success', 'Chapter created.');
     }
@@ -39,7 +39,8 @@ class ChapterController extends Controller
     public function update(Request $request, Chapter $chapter): RedirectResponse
     {
         $chapter->update($this->validated($request, $chapter));
-        AuditLog::record('chapter.updated', 'Updated chapter '.$chapter->name.' ('.$chapter->code.')');
+        [$old, $new] = AuditLog::changesOf($chapter);
+        AuditLog::record('chapter.updated', 'Updated chapter '.$chapter->name.' ('.$chapter->code.')', subject: $chapter, old: $old, new: $new);
 
         return redirect()->route('admin.chapters.index')->with('success', 'Chapter updated.');
     }
@@ -57,7 +58,7 @@ class ChapterController extends Controller
         }
 
         $chapter->delete();
-        AuditLog::record('chapter.deleted', 'Deleted chapter '.$chapter->name);
+        AuditLog::record('chapter.deleted', 'Deleted chapter '.$chapter->name, subject: $chapter, old: $chapter->only(['name', 'code']));
 
         return redirect()->route('admin.chapters.index')->with('success', 'Chapter deleted.');
     }

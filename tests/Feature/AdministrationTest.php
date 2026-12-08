@@ -8,6 +8,7 @@ use App\Models\Registration;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
@@ -83,6 +84,7 @@ class AdministrationTest extends TestCase
 
     public function test_administrators_can_create_and_search_users_by_first_and_last_name(): void
     {
+        Notification::fake();
         $admin = User::factory()->admin()->create();
 
         $this->actingAs($admin)->post(route('admin.users.store'), [
@@ -90,7 +92,6 @@ class AdministrationTest extends TestCase
             'last_name' => 'Marquez',
             'email' => 'elena@example.com',
             'role' => User::ROLE_ATTENDEE,
-            'password' => 'ValidPass123',
         ])->assertRedirectToRoute('admin.users.index');
 
         $user = User::where('email', 'elena@example.com')->sole();

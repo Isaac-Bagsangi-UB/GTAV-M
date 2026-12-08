@@ -19,6 +19,7 @@ class MaterialController extends Controller
         Gate::authorize('access-materials', $material->event);
 
         abort_unless(Storage::disk('local')->exists($material->path), 404, 'This file is no longer available.');
+        AuditLog::record('material.downloaded', 'Downloaded "'.$material->title.'" from "'.$material->event->title.'"', subject: $material);
 
         return Storage::disk('local')->download($material->path, $material->original_name);
     }
@@ -34,14 +35,14 @@ class MaterialController extends Controller
 
         $file = $request->file('file');
 
-        $event->materials()->create([
+        $material = $event->materials()->create([
             'uploaded_by' => $request->user()->id,
             'title' => $data['title'],
             'path' => $file->store('materials/'.$event->id, 'local'),
             'original_name' => mb_substr($file->getClientOriginalName(), -255), // column holds 255 characters
             'size' => $file->getSize(),
         ]);
-        AuditLog::record('material.uploaded', 'Uploaded "'.$data['title'].'" to "'.$event->title.'"');
+        AuditLog::record('material.uploaded', 'Uploaded "'.$data['title'].'" to "'.$event->title.'"', subject: $material, new: $material->only(['title', 'original_name', 'size']));
 
         return back()->with('success', 'Material uploaded. Registered attendees can download it now.');
     }
@@ -52,7 +53,7 @@ class MaterialController extends Controller
 
         Storage::disk('local')->delete($material->path);
         $material->delete();
-        AuditLog::record('material.removed', 'Removed material "'.$material->title.'"');
+        AuditLog::record('material.removed', 'Removed material "'.$material->title.'" from "'.$material->event->title.'"', subject: $material, old: $material->only(['title', 'original_name']));
 
         return back()->with('success', 'Material removed.');
     }

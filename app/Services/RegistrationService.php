@@ -61,7 +61,7 @@ class RegistrationService
             ]);
         });
 
-        AuditLog::record('registration.created', $user->email.' registered for "'.$event->title.'" ('.$registration->reference_code.')', $user);
+        AuditLog::record('registration.created', $user->email.' registered for "'.$event->title.'" ('.$registration->reference_code.')', $user, subject: $registration);
 
         return $registration;
     }
@@ -74,7 +74,13 @@ class RegistrationService
 
         $registration->update(['status' => Registration::CANCELLED, 'cancelled_at' => now()]);
 
-        AuditLog::record('registration.cancelled', 'Registration '.$registration->reference_code.' for "'.$registration->event->title.'" cancelled');
+        AuditLog::record(
+            'registration.cancelled',
+            'Registration '.$registration->reference_code.' for "'.$registration->event->title.'" cancelled',
+            subject: $registration,
+            old: ['status' => Registration::CONFIRMED],
+            new: ['status' => Registration::CANCELLED],
+        );
     }
 
     public static function newReference(): string

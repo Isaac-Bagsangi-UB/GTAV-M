@@ -80,7 +80,7 @@ class ReportController extends Controller
 
         $checkedIn = $registrations->whereNotNull('checked_in_at')->count();
 
-        AuditLog::record('report.generated', 'Generated the Event Attendance report for "'.$event->title.'"');
+        AuditLog::record('report.generated', 'Generated the Event Attendance report for "'.$event->title.'"', subject: $event);
 
         return Pdf::loadView('pdf.reports.event-attendance', [
             'title' => 'Event Attendance Report',

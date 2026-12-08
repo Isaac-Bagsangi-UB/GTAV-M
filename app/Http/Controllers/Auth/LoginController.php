@@ -24,10 +24,19 @@ class LoginController extends Controller
         ]);
 
         if (! Auth::attempt($credentials, $request->boolean('remember'))) {
-            AuditLog::record('auth.login_failed', 'Failed login attempt for '.$credentials['email']);
+            AuditLog::record('auth.login_failed', 'Failed sign-in attempt for '.$credentials['email'], status: AuditLog::FAILED);
 
             return back()
                 ->withErrors(['email' => 'These credentials do not match our records.'])
+                ->onlyInput('email');
+        }
+
+        if (! $request->user()->isActive()) {
+            AuditLog::record('auth.login_blocked', 'Sign-in refused for deactivated account '.$credentials['email'], $request->user(), AuditLog::DENIED);
+            Auth::logout();
+
+            return back()
+                ->withErrors(['email' => 'This account has been deactivated. Contact an administrator if you think this is a mistake.'])
                 ->onlyInput('email');
         }
 

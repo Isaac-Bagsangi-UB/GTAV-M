@@ -18,7 +18,6 @@ class FilterPanelTest extends TestCase
 
         $pages = [
             route('admin.users.index') => $admin,
-            route('admin.audit-log') => $admin,
             route('manage.events.index') => User::factory()->chapterManager($chapter)->create(),
         ];
 

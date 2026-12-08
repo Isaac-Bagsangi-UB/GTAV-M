@@ -40,6 +40,9 @@
         'close' => '<path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/>',
         'next' => '<path d="M9.5 6l6 6-6 6"/>',
         'prev' => '<path d="M14.5 6l-6 6 6 6"/>',
+        'refresh' => '<path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M19.5 4.5v4h-4"/>',
+        'alert' => '<path d="M12 4.2l8.6 15H3.4z"/><path d="M12 10v4.2M12 17v.1"/>',
+        'lock' => '<rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5M12 14.5v2.5"/>',
     ];
 @endphp
 <svg class="icon {{ $class ?? '' }}" viewBox="0 0 24 24" aria-hidden="true" focusable="false">{!! $paths[$name] ?? $paths['file'] !!}</svg>

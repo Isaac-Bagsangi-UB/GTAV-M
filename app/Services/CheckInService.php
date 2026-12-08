@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\AuditLog;
 use App\Models\CheckIn;
 use App\Models\Event;
 use App\Models\Registration;
@@ -84,6 +85,16 @@ class CheckInService
                 'code_scanned' => substr($code, 0, 64),
                 'device' => $device ? substr($device, 0, 255) : null,
             ]);
+
+            AuditLog::record(
+                $result === 'admitted' ? 'checkin.admitted' : 'checkin.refused',
+                ($result === 'admitted' ? 'Admitted ' : 'Refused entry ('.str_replace('_', ' ', $result).') for ')
+                    .($registration ? $registration->user->name.', ticket '.$registration->reference_code : 'unknown code')
+                    .' at "'.$event->title.'"',
+                $staff,
+                $result === 'admitted' ? AuditLog::SUCCESS : AuditLog::FAILED,
+                $registration ?? $event,
+            );
 
             $scansOfThisTicket = $event->checkIns()
                 ->with('registration.user')

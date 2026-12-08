@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Exceptions\RegistrationException;
+use App\Models\AuditLog;
 use App\Models\Event;
 use App\Models\Registration;
 use App\Services\RegistrationService;
@@ -95,6 +96,7 @@ class RegistrationController extends Controller
         abort_unless($registration->isConfirmed(), 403, 'This registration is not active, so no pass is available.');
 
         $registration->load(['user', 'event.chapter']);
+        AuditLog::record('pass.downloaded', 'Downloaded the entry pass for "'.$registration->event->title.'" ('.$registration->reference_code.')', subject: $registration);
 
         return Pdf::loadView('pdf.pass', [
             'registration' => $registration,
@@ -113,6 +115,7 @@ class RegistrationController extends Controller
         );
 
         $registration->load(['user', 'event.chapter']);
+        AuditLog::record('certificate.downloaded', 'Downloaded the attendance certificate for "'.$registration->event->title.'"', subject: $registration);
 
         return Pdf::loadView('pdf.certificate', [
             'heading' => 'Certificate of Attendance',
