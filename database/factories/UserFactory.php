@@ -3,6 +3,7 @@
 namespace Database\Factories;
 
 use App\Models\Chapter;
+use App\Models\Event;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Facades\Hash;
@@ -59,6 +60,15 @@ class UserFactory extends Factory
     public function gateStaff(Chapter $chapter): static
     {
         return $this->state(fn (array $attributes) => ['role' => User::ROLE_GATE, 'chapter_id' => $chapter->id]);
+    }
+
+    /**
+     * Indicate that the user is Venue Gate Staff assigned to scan tickets at the given event.
+     */
+    public function gateStaffAt(Event $event): static
+    {
+        return $this->gateStaff($event->chapter)
+            ->afterCreating(fn (User $user) => $event->staff()->attach($user->id, ['assigned_by' => $user->id]));
     }
 
     /**

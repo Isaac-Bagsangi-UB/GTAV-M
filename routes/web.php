@@ -14,6 +14,7 @@ use App\Http\Controllers\Manage\DashboardController;
 use App\Http\Controllers\Manage\EventController as ManageEventController;
 use App\Http\Controllers\Manage\EventLifecycleController;
 use App\Http\Controllers\Manage\EventSpeakerController;
+use App\Http\Controllers\Manage\EventStaffController;
 use App\Http\Controllers\Manage\ReportController;
 use App\Http\Controllers\MaterialController;
 use App\Http\Controllers\ProfileController;
@@ -99,6 +100,8 @@ Route::middleware('auth')->group(function () {
         Route::get('/events/{event}/export', [ManageEventController::class, 'export'])->name('events.export');
         Route::post('/events/{event}/speakers', [EventSpeakerController::class, 'store'])->name('events.speakers.store');
         Route::delete('/events/{event}/speakers/{user}', [EventSpeakerController::class, 'destroy'])->name('events.speakers.destroy');
+        Route::post('/events/{event}/staff', [EventStaffController::class, 'store'])->name('events.staff.store');
+        Route::delete('/events/{event}/staff/{user}', [EventStaffController::class, 'destroy'])->name('events.staff.destroy');
         Route::post('/events/{event}/lifecycle/{action}', EventLifecycleController::class)
             ->whereIn('action', ['publish', 'unpublish', 'close_registration', 'reopen_registration', 'cancel', 'archive'])
             ->name('events.lifecycle');

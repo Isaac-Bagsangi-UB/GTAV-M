@@ -88,10 +88,12 @@
                 @endif
             </div>
 
+            @if ($canSeeStaff)
             <div class="card">
                 <h2>Event staff</h2>
+                <p class="muted small">Visible to this event's managers and staff only.</p>
                 @if ($event->staff->isEmpty())
-                    <p class="muted">Staff details will be announced soon.</p>
+                    <p class="muted">No gate staff assigned yet.</p>
                 @else
                     <ul class="plain">
                         @foreach ($event->staff as $staffMember)
@@ -105,6 +107,7 @@
                     </ul>
                 @endif
             </div>
+            @endif
 
             @if ($event->children->isNotEmpty())
                 <h2>Sessions inside this event</h2>

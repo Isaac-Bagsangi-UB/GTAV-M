@@ -226,7 +226,7 @@ class EventLifecycleTest extends TestCase
     {
         $event = Event::factory()->happeningNow()->cancelled()->create();
         $registration = Registration::factory()->for($event)->create();
-        $staff = User::factory()->gateStaff($event->chapter)->create();
+        $staff = User::factory()->gateStaffAt($event)->create();
 
         $this->actingAs($staff)->postJson(route('gate.scan'), ['event_id' => $event->id, 'code' => $registration->reference_code])
             ->assertJson(['authorized' => false, 'result' => 'cancelled']);
@@ -322,5 +322,26 @@ class EventLifecycleTest extends TestCase
             ->assertSee('Locked once people have registered')
             ->assertSee('name="notify_registrants"', false)
             ->assertDontSee('name="status"', false);
+    }
+
+    public function test_the_stage_filter_matches_the_stage_shown_for_every_event(): void
+    {
+        Event::factory()->draft()->create();
+        Event::factory()->unpublished()->create();
+        Event::factory()->registrationNotOpen()->create();
+        Event::factory()->create();
+        Event::factory()->registrationClosed()->create();
+        Event::factory()->capacity(1)->has(Registration::factory())->create();
+        Event::factory()->happeningNow()->create();
+        Event::factory()->ended()->create();
+        Event::factory()->cancelled()->create();
+        Event::factory()->archived()->create();
+
+        $expected = Event::all()->groupBy(fn (Event $event) => $event->phase())->map->modelKeys();
+
+        foreach (array_keys(Event::PHASES) as $phase) {
+            $this->assertEqualsCanonicalizing($expected->get($phase, []), Event::inPhase($phase)->pluck('id')->all(), "Stage {$phase}");
+        }
+        $this->assertCount(9, $expected);
     }
 }

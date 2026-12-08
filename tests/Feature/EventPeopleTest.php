@@ -12,7 +12,7 @@ class EventPeopleTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_event_page_shows_organizer_speakers_and_assigned_staff(): void
+    public function test_event_page_shows_organizer_and_speakers_to_everyone_and_staff_only_to_its_managers(): void
     {
         $chapter = Chapter::factory()->create();
         $organizer = User::factory()->chapterManager($chapter)->create();
@@ -29,6 +29,11 @@ class EventPeopleTest extends TestCase
             ->assertSee('Speakers')
             ->assertSee($speaker->name)
             ->assertSee('Building resilient freight networks')
+            ->assertDontSee('Event staff')
+            ->assertDontSee($staffMember->name);
+
+        $this->actingAs($organizer)->get(route('events.show', $event))
+            ->assertOk()
             ->assertSee('Event staff')
             ->assertSee($staffMember->name);
     }

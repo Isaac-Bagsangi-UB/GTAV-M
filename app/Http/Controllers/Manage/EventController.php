@@ -28,7 +28,7 @@ class EventController extends Controller
 
         // Archived events leave the working list; the Archived filter (and every report) still finds them.
         $events = $reports->eventsQuery($this->scopeChapterId($request))
-            ->when($phase, fn ($q) => $q->where('recorded_phase', $phase), fn ($q) => $q->whereNull('archived_at'))
+            ->when($phase, fn ($q) => $q->inPhase($phase), fn ($q) => $q->whereNull('archived_at'))
             ->when($request->filled('q'), fn ($q) => $q->where('title', 'like', '%'.$request->input('q').'%'))
             ->orderByDesc('starts_at')
             ->paginate(15)
@@ -69,7 +69,7 @@ class EventController extends Controller
     {
         Gate::authorize('manage-event', $event);
 
-        $event = $reports->eventsQuery()->with(['speakers', 'canceller'])->findOrFail($event->id);
+        $event = $reports->eventsQuery()->with(['speakers', 'staff', 'canceller'])->findOrFail($event->id);
         $lifecycle->syncPhase($event);
 
         return view('manage.events.show', [
@@ -91,6 +91,13 @@ class EventController extends Controller
                 ->paginate(20)
                 ->withQueryString(),
             'materials' => $event->materials()->with('uploader')->get(),
+            // Gate staff who could be assigned: active, in the event's chapter, not assigned yet.
+            'staffOptions' => User::active()->where('role', User::ROLE_GATE)
+                ->where('chapter_id', $event->chapter_id)
+                ->whereNotIn('id', $event->staff->pluck('id'))
+                ->orderBy('first_name')
+                ->orderBy('last_name')
+                ->get(),
             'speakerOptions' => User::active()->where('role', User::ROLE_SPEAKER)
                 ->whereNotIn('id', $event->speakers->pluck('id'))
                 ->orderBy('first_name')

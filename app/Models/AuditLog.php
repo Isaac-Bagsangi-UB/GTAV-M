@@ -108,6 +108,8 @@ class AuditLog extends Model
         'event.cover_removed' => 'Removed cover photo',
         'event.speaker_assigned' => 'Assigned speaker',
         'event.speaker_removed' => 'Removed speaker',
+        'event.staff_assigned' => 'Assigned gate staff',
+        'event.staff_removed' => 'Removed gate staff',
         'registration.created' => 'Registered for event',
         'registration.cancelled' => 'Cancelled registration',
         'pass.downloaded' => 'Downloaded entry pass',

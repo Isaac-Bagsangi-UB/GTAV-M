@@ -79,6 +79,12 @@ class User extends Authenticatable
         return $this->belongsToMany(Event::class, 'event_speaker')->withPivot('topic')->withTimestamps();
     }
 
+    /** Events this gate staff member is assigned to check people in at. */
+    public function gateAssignments(): BelongsToMany
+    {
+        return $this->belongsToMany(Event::class, 'event_staff')->withPivot('assigned_by')->withTimestamps();
+    }
+
     public function hasRole(string ...$roles): bool
     {
         return in_array($this->role, $roles, true);

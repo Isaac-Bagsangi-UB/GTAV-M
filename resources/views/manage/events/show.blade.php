@@ -184,6 +184,49 @@
             </form>
             @endunless
         </div>
+        <div class="card">
+            <h2>Gate staff</h2>
+            <p class="muted small">Only the staff listed here can scan tickets and see the live entry count for this event.</p>
+            @if ($event->staff->isEmpty())
+                <p class="muted">Nobody is assigned yet, so nobody can check people in.</p>
+            @else
+                <ul class="plain">
+                    @foreach ($event->staff as $member)
+                        <li>
+                            <div>
+                                <strong>{{ $member->name }}</strong>
+                                <div class="muted small">{{ $member->email }}</div>
+                            </div>
+                            @unless ($event->isReadOnly())
+                            <form class="inline" method="POST" action="{{ route('manage.events.staff.destroy', [$event, $member]) }}" data-confirm="Remove {{ $member->name }} from this event? They will no longer be able to scan tickets for it." data-confirm-action="Remove staff">
+                                @csrf
+                                @method('DELETE')
+                                <button class="btn btn-sm btn-danger" type="submit" aria-label="Remove {{ $member->name }}">@include('partials.icon', ['name' => 'close'])Remove</button>
+                            </form>
+                            @endunless
+                        </li>
+                    @endforeach
+                </ul>
+            @endif
+
+            @if ($staffOptions->isNotEmpty() && ! $event->isReadOnly())
+                <form method="POST" action="{{ route('manage.events.staff.store', $event) }}" style="margin-top:16px">
+                    @csrf
+                    <div class="field">
+                        <label for="staff_id">Assign gate staff</label>
+                        <select id="staff_id" name="staff_id" required>
+                            @foreach ($staffOptions as $option)
+                                <option value="{{ $option->id }}">{{ $option->name }}</option>
+                            @endforeach
+                        </select>
+                        @error('staff_id') <div class="error">{{ $message }}</div> @enderror
+                    </div>
+                    <button class="btn btn-sm btn-primary" type="submit">@include('partials.icon', ['name' => 'scan'])Assign staff</button>
+                </form>
+            @elseif ($staffOptions->isEmpty() && $event->staff->isEmpty())
+                <p class="muted small">This chapter has no active gate staff accounts. An administrator can create one under Users.</p>
+            @endif
+        </div>
     </div>
 
     <div class="page-head" style="margin-bottom:10px">

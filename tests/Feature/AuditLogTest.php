@@ -218,7 +218,7 @@ class AuditLogTest extends TestCase
     public function test_gate_scans_record_admissions_and_refusals(): void
     {
         $registration = Registration::factory()->create();
-        $staff = User::factory()->gateStaff($registration->event->chapter)->create();
+        $staff = User::factory()->gateStaffAt($registration->event)->create();
 
         $this->actingAs($staff)->postJson(route('gate.scan'), ['event_id' => $registration->event_id, 'code' => $registration->reference_code])->assertOk();
         $this->actingAs($staff)->postJson(route('gate.scan'), ['event_id' => $registration->event_id, 'code' => $registration->reference_code])->assertOk();

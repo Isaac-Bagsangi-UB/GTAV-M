@@ -172,6 +172,58 @@ class Event extends Model
     }
 
     /**
+     * Events anyone may see without signing in: published ones, and ones cancelled after they were announced
+     * (shown with the cancellation notice). Never drafts, unpublished or archived events. Matches isPublic().
+     */
+    public function scopeVisibleToPublic(Builder $query): Builder
+    {
+        return $query->whereNull('events.archived_at')->where(fn (Builder $q) => $q
+            ->where('events.status', 'published')
+            ->orWhere(fn (Builder $c) => $c->where('events.status', 'cancelled')->whereNotNull('events.published_at')));
+    }
+
+    /**
+     * Events at the given lifecycle stage, worked out in SQL from the same rules as phase(), so lists and filters
+     * are exact at any moment (the stored recorded_phase is only used to log transitions).
+     */
+    public function scopeInPhase(Builder $query, string $phase): Builder
+    {
+        if ($phase === 'archived') {
+            return $query->whereNotNull('events.archived_at');
+        }
+
+        $query->whereNull('events.archived_at');
+        $now = now();
+        $full = fn (Builder $q) => $q->whereRaw('events.capacity <= (select count(*) from registrations where registrations.event_id = events.id and registrations.status = ?)', [Registration::CONFIRMED]);
+        $published = fn () => $query->where('events.status', 'published');
+
+        return match ($phase) {
+            'cancelled', 'draft', 'unpublished' => $query->where('events.status', $phase),
+            'completed' => $published()->where('events.ends_at', '<', $now),
+            'ongoing' => $published()->where('events.starts_at', '<=', $now)->where('events.ends_at', '>=', $now),
+            'opens_soon' => $published()->where('events.starts_at', '>', $now)->where('events.registration_opens_at', '>', $now),
+            'registration_open' => $published()->where('events.starts_at', '>', $now)
+                ->where('events.registration_opens_at', '<=', $now)
+                ->where('events.registration_closes_at', '>=', $now)
+                ->whereNull('events.registration_closed_at')
+                ->whereNot($full),
+            'registration_closed' => $published()->where('events.starts_at', '>', $now)
+                ->where('events.registration_opens_at', '<=', $now)
+                ->where(fn (Builder $q) => $q->where('events.registration_closes_at', '<', $now)
+                    ->orWhereNotNull('events.registration_closed_at')
+                    ->orWhere($full)),
+            default => $query->whereRaw('1 = 0'),
+        };
+    }
+
+    /** Whether anyone may see the event without signing in. Matches scopeVisibleToPublic(). */
+    public function isPublic(): bool
+    {
+        return $this->archived_at === null
+            && ($this->status === 'published' || ($this->status === 'cancelled' && $this->published_at !== null));
+    }
+
+    /**
      * The flagship event to showcase first: the biggest upcoming main event (most sessions inside it, then most seats)
      * that starts within 120 days and still takes registrations. Falls back to the next main event.
      * Comes with its chapter, confirmed_registrations_count and sessions_count (its published sub-events).
