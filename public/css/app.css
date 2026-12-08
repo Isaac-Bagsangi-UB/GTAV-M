@@ -1942,3 +1942,35 @@ ul.plain li:last-child { border-bottom: 0; }
     .rp-card { padding: 16px; }
 }
 @media (min-width: 768px) and (max-width: 1535px) { .rp-tag { display: none; } }
+
+/* ---------- User accounts: access only, deactivate instead of delete ---------- */
+.badge-active { background: var(--green-bg); color: var(--green); border-color: rgba(111, 207, 151, .28); }
+.badge-deactivated { background: var(--red-bg); color: var(--red); border-color: rgba(240, 138, 128, .3); }
+.page-head h1 + .badge { margin-top: 10px; }
+.users-table tr.is-deactivated td { opacity: .62; }
+.users-table tr.is-deactivated td:last-child { opacity: 1; }
+.users-actions { display: inline-flex; align-items: center; justify-content: flex-end; gap: 14px; }
+.users-actions .link-icon { white-space: nowrap; }
+
+.ua-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0 24px; align-items: start; }
+@media (min-width: 1100px) { .ua-layout { grid-template-columns: minmax(0, 1fr) 320px; } }
+.ua-main, .ua-side { min-width: 0; }
+.ua-card { padding: 26px 28px; margin-bottom: 24px; }
+.ua-card-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 18px; }
+.ua-card-head h2 { display: flex; align-items: center; gap: 10px; margin: 0; font-size: 1.15rem; }
+.ua-card-head h2 .icon { color: var(--gold); }
+form.ua-card .ua-card-head:not(:first-child) { margin-top: 10px; padding-top: 22px; border-top: 1px solid var(--hairline); }
+.ua-lock { display: inline-flex; align-items: center; gap: 6px; font-size: .72rem; letter-spacing: .08em; color: var(--text-3); }
+.ua-lock .icon { width: 14px; height: 14px; }
+.ua-details { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 14px 24px; margin: 0 0 16px; }
+.ua-details div { min-width: 0; padding: 12px 14px; border-radius: 12px; background: rgba(0, 0, 0, .22); border: 1px solid var(--hairline); }
+.ua-details dt { font-size: .64rem; font-weight: 600; letter-spacing: .16em; text-transform: uppercase; color: var(--text-3); margin-bottom: 4px; }
+.ua-details dd { margin: 0; color: var(--text); overflow-wrap: anywhere; }
+.ua-card > .hint { margin: 0; }
+.ua-side .ua-card p { margin: 0 0 16px; }
+.ua-danger { border-color: rgba(240, 138, 128, .22); }
+.ua-danger .ua-card-head h2 .icon { color: var(--red); }
+@media (max-width: 767px) {
+    .ua-card { padding: 20px; }
+    .users-actions { flex-direction: column; align-items: flex-end; gap: 8px; }
+}

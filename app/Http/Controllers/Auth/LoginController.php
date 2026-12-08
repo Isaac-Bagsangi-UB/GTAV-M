@@ -31,6 +31,15 @@ class LoginController extends Controller
                 ->onlyInput('email');
         }
 
+        if (! $request->user()->isActive()) {
+            AuditLog::record('auth.login_blocked', 'Sign-in refused for deactivated account '.$credentials['email']);
+            Auth::logout();
+
+            return back()
+                ->withErrors(['email' => 'This account has been deactivated. Contact an administrator if you think this is a mistake.'])
+                ->onlyInput('email');
+        }
+
         $request->session()->regenerate();
         AuditLog::record('auth.login', $request->user()->email.' logged in');
 

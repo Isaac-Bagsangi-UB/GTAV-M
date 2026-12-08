@@ -110,7 +110,10 @@ Route::middleware('auth')->group(function () {
     // Global Event Administrators only
     Route::middleware('role:admin')->prefix('admin')->name('admin.')->group(function () {
         Route::resource('chapters', ChapterController::class)->except('show');
-        Route::resource('users', UserController::class)->except('show');
+        Route::resource('users', UserController::class)->except(['show', 'destroy']);
+        Route::patch('/users/{user}/deactivate', [UserController::class, 'deactivate'])->name('users.deactivate');
+        Route::patch('/users/{user}/reactivate', [UserController::class, 'reactivate'])->name('users.reactivate');
+        Route::post('/users/{user}/password-reset', [UserController::class, 'sendPasswordReset'])->name('users.password-reset');
         Route::get('/matrix', [MatrixController::class, 'index'])->name('matrix');
         Route::get('/audit-log', [AuditLogController::class, 'index'])->name('audit-log');
     });

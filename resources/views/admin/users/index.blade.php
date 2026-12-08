@@ -8,6 +8,7 @@
         <div>
             <div class="eyebrow">Administration</div>
             <h1>Users and roles</h1>
+            <p class="muted">You manage access: roles, chapters and whether an account can sign in. People keep their own names, contact details and passwords up to date from their profile.</p>
         </div>
         <a class="btn btn-primary" href="{{ route('admin.users.create') }}">New account</a>
     </div>
@@ -17,16 +18,22 @@
             @include('partials.icon', ['name' => 'search'])
             <input type="search" name="q" value="{{ request('q') }}" placeholder="Search name, email or company" aria-label="Search users">
         </div>
-        @component('partials.filter-more', ['active' => count(array_filter(request()->only(['role']))), 'inline' => true])
+        @component('partials.filter-more', ['active' => count(array_filter(request()->only(['role', 'status']))), 'inline' => true])
             <select name="role" aria-label="Role">
                 <option value="">All roles</option>
                 @foreach (\App\Models\User::ROLES as $value => $label)
                     <option value="{{ $value }}" @selected(request('role') === $value)>{{ $label }}</option>
                 @endforeach
             </select>
+            <select name="status" aria-label="Status">
+                <option value="">Any status</option>
+                @foreach ($statuses as $value => $label)
+                    <option value="{{ $value }}" @selected(request('status') === $value)>{{ $label }}</option>
+                @endforeach
+            </select>
             <div class="toolbar-actions">
                 <button class="btn btn-dark btn-sm" type="submit">Filter</button>
-                @if (request()->hasAny(['q', 'role']))
+                @if (request()->hasAny(['q', 'role', 'status']))
                     <a href="{{ route('admin.users.index') }}">Clear</a>
                 @endif
             </div>
@@ -34,31 +41,50 @@
     </form>
 
     <div class="table-wrap">
-        <table class="table">
+        <table class="table users-table">
             <thead>
-                <tr><th>Name</th><th>Role</th><th>Chapter</th><th>Company</th><th></th></tr>
+                <tr><th>Name</th><th>Role</th><th>Chapter</th><th>Status</th><th><span class="sr-only">Actions</span></th></tr>
             </thead>
             <tbody>
                 @forelse ($users as $user)
-                    <tr>
+                    <tr @class(['is-deactivated' => ! $user->isActive()])>
                         <td>
                             <strong>{{ $user->name }}</strong>
                             <div class="muted small">{{ $user->email }}</div>
+                            @if ($user->company)
+                                <div class="muted small">{{ $user->company }}</div>
+                            @endif
                         </td>
                         <td><span class="badge">{{ $user->roleLabel() }}</span></td>
                         <td>{{ $user->chapter?->code ?? '-' }}</td>
-                        <td>{{ $user->company ?? '-' }}</td>
+                        <td>
+                            @if ($user->isActive())
+                                <span class="badge badge-active">Active</span>
+                            @else
+                                <span class="badge badge-deactivated">Deactivated</span>
+                                <div class="muted small">since {{ $user->deactivated_at->format('M j, Y') }}</div>
+                            @endif
+                        </td>
                         <td class="right nowrap">
-                            <a href="{{ route('admin.users.edit', $user) }}">Edit</a>
-                            @unless ($user->is(auth()->user()))
-                                ·
-                                <form class="inline" method="POST" action="{{ route('admin.users.destroy', $user) }}"
-                                      data-confirm="Delete this account and its registrations?">
-                                    @csrf
-                                    @method('DELETE')
-                                    <button class="btn btn-sm btn-danger" type="submit">Delete</button>
-                                </form>
-                            @endunless
+                            <div class="users-actions">
+                                <a class="link-icon" href="{{ route('admin.users.edit', $user) }}">@include('partials.icon', ['name' => 'shield'])Manage access</a>
+                                @unless ($user->is(auth()->user()))
+                                    @if ($user->isActive())
+                                        <form class="inline" method="POST" action="{{ route('admin.users.deactivate', $user) }}"
+                                              data-confirm="Deactivate {{ $user->name }}? They will be signed out and unable to sign in. Their registrations and history are kept, and you can reactivate them at any time.">
+                                            @csrf
+                                            @method('PATCH')
+                                            <button class="btn btn-sm btn-danger" type="submit">Deactivate</button>
+                                        </form>
+                                    @else
+                                        <form class="inline" method="POST" action="{{ route('admin.users.reactivate', $user) }}">
+                                            @csrf
+                                            @method('PATCH')
+                                            <button class="btn btn-sm" type="submit">Reactivate</button>
+                                        </form>
+                                    @endif
+                                @endunless
+                            </div>
                         </td>
                     </tr>
                 @empty

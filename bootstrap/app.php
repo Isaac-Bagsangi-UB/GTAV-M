@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\EnsureAccountIsActive;
 use App\Http\Middleware\EnsureRole;
 use App\Http\Middleware\SecurityHeaders;
 use Illuminate\Foundation\Application;
@@ -17,7 +18,11 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware) {
         $middleware->alias([
             'role' => EnsureRole::class,
+            'active' => EnsureAccountIsActive::class,
         ]);
+
+        // A deactivated account is signed out on its next page view.
+        $middleware->web(append: [EnsureAccountIsActive::class]);
 
         // Security headers on every web and API response.
         $middleware->append(SecurityHeaders::class);

@@ -74,7 +74,7 @@ class EventController extends Controller
                 ->paginate(20)
                 ->withQueryString(),
             'materials' => $event->materials()->with('uploader')->get(),
-            'speakerOptions' => User::where('role', User::ROLE_SPEAKER)
+            'speakerOptions' => User::active()->where('role', User::ROLE_SPEAKER)
                 ->whereNotIn('id', $event->speakers->pluck('id'))
                 ->orderBy('first_name')
                 ->orderBy('last_name')

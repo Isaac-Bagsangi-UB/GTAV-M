@@ -48,6 +48,7 @@ class User extends Authenticatable
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'chapter_id' => 'integer',
+            'deactivated_at' => 'datetime',
         ];
     }
 
@@ -88,6 +89,12 @@ class User extends Authenticatable
         return $this->role === self::ROLE_ADMIN;
     }
 
+    /** Deactivated accounts keep their history but can no longer sign in. */
+    public function isActive(): bool
+    {
+        return $this->deactivated_at === null;
+    }
+
     public function roleLabel(): string
     {
         return self::ROLES[$this->role] ?? ucfirst($this->role);
@@ -104,6 +111,11 @@ class User extends Authenticatable
     public function getNameAttribute(): string
     {
         return trim(($this->first_name ?? '').' '.($this->last_name ?? ''));
+    }
+
+    public function scopeActive(Builder $query): Builder
+    {
+        return $query->whereNull('deactivated_at');
     }
 
     public function scopeMatchingName(Builder $query, string $term): Builder

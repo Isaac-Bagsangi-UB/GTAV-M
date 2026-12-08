@@ -25,6 +25,10 @@ class AuthController extends Controller
             return response()->json(['message' => 'Invalid credentials.'], 401);
         }
 
+        if (! $user->isActive()) {
+            return response()->json(['message' => 'This account has been deactivated.'], 403);
+        }
+
         $token = $user->createToken($data['device_name'] ?? 'api-client');
 
         return response()->json([
