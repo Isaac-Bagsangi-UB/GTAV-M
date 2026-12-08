@@ -150,7 +150,7 @@ class User extends Authenticatable
             self::ROLE_ADMIN, self::ROLE_MANAGER => 'manage.dashboard',
             self::ROLE_SPEAKER => 'speaker.sessions',
             self::ROLE_GATE => 'gate.scanner',
-            default => 'registrations.index',
+            default => 'attendee.dashboard',
         };
     }
 }

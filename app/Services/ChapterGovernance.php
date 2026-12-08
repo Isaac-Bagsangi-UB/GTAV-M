@@ -9,9 +9,12 @@ use App\Models\Event;
 use App\Models\Material;
 use App\Models\Registration;
 use App\Models\User;
+use App\Notifications\ChapterStatusChanged;
+use App\Support\Recipients;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -283,6 +286,11 @@ class ChapterGovernance
             old: ['status' => Chapter::STATUSES[$from] ?? $from],
             new: array_filter(['status' => Chapter::STATUSES[$to], 'reason' => $reason]),
         );
+
+        // The chapter's managers hear about it, and every other administrator; the person who made the change does not.
+        $recipients = Recipients::chapterManagers($chapter->id)->merge(Recipients::administrators())
+            ->unique('id')->reject(fn (User $user) => $user->id === $actor->id);
+        Notification::send($recipients, new ChapterStatusChanged($chapter, $action, $reason));
     }
 
     /**

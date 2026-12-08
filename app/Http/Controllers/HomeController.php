@@ -21,7 +21,7 @@ class HomeController extends Controller
             ->whereNull('parent_id')
             ->where('ends_at', '>=', now())
             ->with('chapter')
-            ->withCount('confirmedRegistrations')
+            ->withCount(['confirmedRegistrations', 'pendingRegistrations'])
             ->orderBy('starts_at')
             ->take(6)
             ->get();

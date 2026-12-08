@@ -78,7 +78,7 @@ class ApiEndpointsTest extends TestCase
 
     public function test_an_attendee_registers_and_lists_tickets_through_the_api(): void
     {
-        $event = Event::factory()->create();
+        $event = Event::factory()->create(['ticket_price' => 0]);
         $attendee = User::factory()->create();
         $token = $attendee->createToken('test')->plainTextToken;
 

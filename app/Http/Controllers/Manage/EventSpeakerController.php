@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
 use App\Models\Event;
 use App\Models\User;
+use App\Notifications\SpeakerAssigned;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -33,6 +34,8 @@ class EventSpeakerController extends Controller
         $event->speakers()->syncWithoutDetaching([$data['user_id'] => ['topic' => $data['topic'] ?? null]]);
         $speaker = User::find($data['user_id']);
         AuditLog::record('event.speaker_assigned', 'Assigned speaker '.$speaker->name.' to "'.$event->title.'"', subject: $event, new: ['speaker' => $speaker->name, 'topic' => $data['topic'] ?? null]);
+
+        $speaker->notify(new SpeakerAssigned($event, $data['topic'] ?? null));
 
         return back()->with('success', 'Speaker assigned.');
     }

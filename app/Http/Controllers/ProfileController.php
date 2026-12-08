@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\AuditLog;
 use App\Models\User;
+use App\Notifications\SecurityAlert;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -63,6 +64,8 @@ class ProfileController extends Controller
         $user = $request->user();
         $user->update(['password' => $request->input('password')]);
         AuditLog::record('profile.password_changed', $user->email.' changed their password', $user);
+        // Shown on every device the person is signed in on, so a change they did not make is noticed at once.
+        $user->notify(new SecurityAlert('Your password was changed', 'Changed on '.now()->format('M j, Y \a\t g:i A').'. If this was not you, reset your password now and contact an administrator.', route('profile.edit'), 'Review my account'));
 
         return back()->with('success', 'Your password is changed.');
     }

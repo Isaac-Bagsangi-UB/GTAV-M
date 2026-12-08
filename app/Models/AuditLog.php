@@ -64,7 +64,7 @@ class AuditLog extends Model
     public const PREFIX_MODULES = [
         'auth' => 'auth', 'access' => 'auth', 'user' => 'user', 'profile' => 'user', 'chapter' => 'chapter',
         'event' => 'event', 'registration' => 'registration', 'pass' => 'registration', 'material' => 'document',
-        'certificate' => 'document', 'checkin' => 'checkin', 'report' => 'report', 'audit' => 'system',
+        'certificate' => 'document', 'checkin' => 'checkin', 'payment' => 'registration', 'refund' => 'registration', 'report' => 'report', 'audit' => 'system',
     ];
 
     /**
@@ -119,6 +119,11 @@ class AuditLog extends Model
         'event.staff_removed' => 'Removed gate staff',
         'registration.created' => 'Registered for event',
         'registration.cancelled' => 'Cancelled registration',
+        'payment.verified' => 'Verified payment',
+        'payment.rejected' => 'Rejected payment',
+        'refund.requested' => 'Requested refund',
+        'refund.processed' => 'Refunded payment',
+        'refund.declined' => 'Declined refund',
         'pass.downloaded' => 'Downloaded entry pass',
         'certificate.downloaded' => 'Downloaded certificate',
         'material.uploaded' => 'Uploaded material',

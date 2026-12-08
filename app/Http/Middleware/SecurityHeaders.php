@@ -40,7 +40,7 @@ class SecurityHeaders
                 "font-src 'self'",
                 "img-src 'self' data: blob:",
                 "media-src 'self' blob:",
-                "connect-src 'self'",
+                'connect-src '.$this->connectSources(),
                 "object-src 'none'",
                 "base-uri 'self'",
                 "form-action 'self'",
@@ -49,6 +49,23 @@ class SecurityHeaders
         }
 
         return $response;
+    }
+
+    /**
+     * The page may talk to its own origin and, when live updates run on Reverb, to the WebSocket server.
+     */
+    private function connectSources(): string
+    {
+        $sources = ["'self'"];
+
+        if (config('broadcasting.default') === 'reverb' && ($host = config('broadcasting.connections.reverb.options.host'))) {
+            $port = config('broadcasting.connections.reverb.options.port');
+            $authority = $host.($port ? ':'.$port : '');
+            $sources[] = 'ws://'.$authority;
+            $sources[] = 'wss://'.$authority;
+        }
+
+        return implode(' ', $sources);
     }
 
     /**

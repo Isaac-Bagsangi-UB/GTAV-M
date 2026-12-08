@@ -25,8 +25,13 @@ class RegistrationController extends Controller
     /** POST /api/v1/events/{event}/registrations */
     public function store(Request $request, Event $event, RegistrationService $service): JsonResponse
     {
+        // Paid events: how the attendee paid and the reference, checked by staff before the ticket is valid.
+        $payment = (float) $event->ticket_price > 0 && $event->registrationState() === 'open'
+            ? $request->validate(Registration::paymentRules())
+            : [];
+
         try {
-            $registration = $service->register($request->user(), $event);
+            $registration = $service->register($request->user(), $event, $payment);
         } catch (RegistrationException $e) {
             return response()->json(['message' => $e->getMessage()], 422);
         }

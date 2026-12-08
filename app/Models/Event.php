@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Carbon\CarbonInterface;
 use Database\Factories\EventFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -135,6 +136,12 @@ class Event extends Model
         return $this->hasMany(Registration::class)->where('registrations.status', Registration::CONFIRMED);
     }
 
+    /** Registrations waiting for their payment to be verified. Each holds a seat meanwhile. */
+    public function pendingRegistrations(): HasMany
+    {
+        return $this->hasMany(Registration::class)->where('registrations.status', Registration::PENDING);
+    }
+
     /** People holding a ticket for this event, joined through the registrations pivot table. */
     public function attendees(): BelongsToMany
     {
@@ -194,7 +201,7 @@ class Event extends Model
 
         $query->whereNull('events.archived_at');
         $now = now();
-        $full = fn (Builder $q) => $q->whereRaw('events.capacity <= (select count(*) from registrations where registrations.event_id = events.id and registrations.status = ?)', [Registration::CONFIRMED]);
+        $full = fn (Builder $q) => $q->whereRaw('events.capacity <= (select count(*) from registrations where registrations.event_id = events.id and registrations.status in (?, ?))', Registration::HOLDS_SEAT);
         $published = fn () => $query->where('events.status', 'published');
 
         return match ($phase) {
@@ -234,7 +241,7 @@ class Event extends Model
             ->whereNull('parent_id')
             ->where('ends_at', '>=', now())
             ->with('chapter')
-            ->withCount(['confirmedRegistrations', 'children as sessions_count' => fn ($q) => $q->where('status', 'published')]);
+            ->withCount(['confirmedRegistrations', 'pendingRegistrations', 'children as sessions_count' => fn ($q) => $q->where('status', 'published')]);
 
         return $mainEvents()
             ->where('starts_at', '<=', now()->addDays(120))
@@ -256,9 +263,23 @@ class Event extends Model
         return $this->confirmedRegistrations()->count();
     }
 
+    /** Registrations waiting for payment verification (uses a preloaded pending_registrations_count when present). */
+    public function pendingCount(): int
+    {
+        if (array_key_exists('pending_registrations_count', $this->attributes)) {
+            return (int) $this->attributes['pending_registrations_count'];
+        }
+        if (! $this->exists) {
+            return 0;
+        }
+
+        return $this->pendingRegistrations()->count();
+    }
+
+    /** Seats still free: confirmed tickets and payments awaiting verification both hold a seat. */
     public function seatsLeft(): int
     {
-        return max(0, $this->capacity - $this->confirmedCount());
+        return max(0, $this->capacity - $this->confirmedCount() - $this->pendingCount());
     }
 
     public function fillPercent(): int
@@ -323,6 +344,40 @@ class Event extends Model
             now()->lt($this->registration_opens_at) => 'opens_soon',
             $this->registrationState() === 'open' => 'registration_open',
             default => 'registration_closed',
+        };
+    }
+
+    /**
+     * Whether the gate may admit people now: from a few hours before the start (doors open) until the event ends.
+     * open, not_yet (doors not open), ended, cancelled, or closed (draft, unpublished or archived: never scanned).
+     */
+    public function admissionState(): string
+    {
+        return match (true) {
+            $this->status === 'cancelled' => 'cancelled',
+            $this->archived_at !== null || $this->status !== 'published' => 'closed',
+            $this->ends_at->isPast() => 'ended',
+            now()->lt($this->admissionOpensAt()) => 'not_yet',
+            default => 'open',
+        };
+    }
+
+    /** Doors open this long before the start, so early arrivals can be admitted. */
+    public const ADMISSION_OPENS_HOURS_BEFORE = 3;
+
+    public function admissionOpensAt(): CarbonInterface
+    {
+        return $this->starts_at->copy()->subHours(self::ADMISSION_OPENS_HOURS_BEFORE);
+    }
+
+    public function admissionLabel(): string
+    {
+        return match ($this->admissionState()) {
+            'open' => $this->starts_at->isFuture() ? 'Doors open' : 'Admitting now',
+            'not_yet' => 'Opens '.$this->admissionOpensAt()->format('M j, g:i A'),
+            'ended' => 'Event ended',
+            'cancelled' => 'Event cancelled',
+            default => 'Not open for admission',
         };
     }
 

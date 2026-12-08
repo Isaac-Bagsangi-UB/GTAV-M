@@ -8,6 +8,7 @@ use App\Models\Registration;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
@@ -32,8 +33,13 @@ class EventBrowseController extends Controller
      * The event feed: upcoming published events as ticket cards, with filters, counts per chapter and type,
      * and a note on each card about the visitor's own link to the event (their pass, their talk, their chapter).
      */
-    public function index(Request $request): View
+    public function index(Request $request): View|RedirectResponse
     {
+        // Venue Gate Staff do not browse the catalog: they work from the events assigned to them.
+        if ($request->user()?->hasRole(User::ROLE_GATE)) {
+            return redirect()->route('gate.events');
+        }
+
         $type = array_key_exists((string) $request->input('type'), Event::TYPES) ? $request->input('type') : null;
         $window = array_key_exists((string) $request->input('when'), self::WINDOWS) ? $request->input('when') : null;
         $onlyOpen = $request->boolean('open');
@@ -50,7 +56,7 @@ class EventBrowseController extends Controller
                 $q->where(fn ($w) => $w->where('title', 'like', $term)->orWhere('city', 'like', $term)->orWhere('venue', 'like', $term));
             })
             ->with(['chapter', 'parent'])
-            ->withCount('confirmedRegistrations')
+            ->withCount(['confirmedRegistrations', 'pendingRegistrations'])
             ->orderBy('starts_at', $past ? 'desc' : 'asc')
             ->paginate(12)
             ->withQueryString();
@@ -98,7 +104,7 @@ class EventBrowseController extends Controller
             ->where('starts_at', '>', now())
             ->where('registration_opens_at', '<=', now())
             ->where('registration_closes_at', '>=', now())
-            ->whereRaw('capacity > (select count(*) from registrations where registrations.event_id = events.id and registrations.status = ?)', [Registration::CONFIRMED]);
+            ->whereRaw('capacity > (select count(*) from registrations where registrations.event_id = events.id and registrations.status in (?, ?))', Registration::HOLDS_SEAT);
     }
 
     /**
@@ -139,14 +145,16 @@ class EventBrowseController extends Controller
         // Public events for everyone; drafts, unpublished and archived events only for the people linked to them.
         // Anyone else gets a plain 404, so the address does not even reveal that the event exists.
         abort_unless(Gate::forUser($user)->allows('view-event', $event), 404);
+        // Gate staff work from their assigned events only; any other event page is not theirs to browse.
+        abort_if($user?->hasRole(User::ROLE_GATE) && ! $event->staff()->whereKey($user->id)->exists(), 404);
 
         $event->load([
             'chapter',
             'parent',
             'organizer:id,first_name,last_name,company,role',
             'speakers:id,first_name,last_name,company',
-            'children' => fn ($q) => $q->visibleToPublic()->withCount('confirmedRegistrations'),
-        ])->loadCount('confirmedRegistrations');
+            'children' => fn ($q) => $q->visibleToPublic()->withCount(['confirmedRegistrations', 'pendingRegistrations']),
+        ])->loadCount(['confirmedRegistrations', 'pendingRegistrations']);
 
         // The gate roster is operational information: only for the event's managers and the staff themselves.
         $canSeeStaff = $user && (Gate::forUser($user)->allows('manage-event', $event) || $event->staff()->whereKey($user->id)->exists());

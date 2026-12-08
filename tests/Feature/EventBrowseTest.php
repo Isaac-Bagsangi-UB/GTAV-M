@@ -110,14 +110,13 @@ class EventBrowseTest extends TestCase
             ->assertDontSee('Your chapter');
     }
 
-    public function test_every_role_has_the_browse_events_link_in_the_menu(): void
+    public function test_every_role_except_gate_staff_has_the_browse_events_link_in_the_menu(): void
     {
         $chapter = Event::factory()->create()->chapter;
         $users = [
             'guest' => null,
             'attendee' => User::factory()->create(),
             'speaker' => User::factory()->speaker()->create(),
-            'gate staff' => User::factory()->gateStaff($chapter)->create(),
             'chapter manager' => User::factory()->chapterManager($chapter)->create(),
             'administrator' => User::factory()->admin()->create(),
         ];

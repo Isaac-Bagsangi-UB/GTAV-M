@@ -81,6 +81,10 @@ class AppServiceProvider extends ServiceProvider
         Gate::define('archive-event', fn (User $user, Event $event) => false);
         Gate::define('delete-event', fn (User $user, Event $event) => false);
 
+        // Payments: an event's chapter managers verify or reject them; refunds are for administrators only.
+        Gate::define('verify-payment', fn (User $user, Event $event) => Gate::forUser($user)->allows('manage-event', $event));
+        Gate::define('process-refund', fn (User $user, Event $event) => false);
+
         // Opening an event's page or its API record. Public events are open to everyone, guests included; any other
         // event (draft, unpublished, archived) only to its chapter's managers and to people linked to it: ticket
         // holders, its speakers and its assigned gate staff. Seeing an event grants nothing else.

@@ -15,7 +15,7 @@ class EventRegistrationTest extends TestCase
     public function test_an_attendee_registers_and_receives_a_ticket_code(): void
     {
         $attendee = User::factory()->create();
-        $event = Event::factory()->create(['ticket_price' => 220]);
+        $event = Event::factory()->create(['ticket_price' => 0]);
 
         $this->actingAs($attendee)->post(route('registrations.store', $event))
             ->assertRedirectToRoute('registrations.index')
@@ -23,6 +23,25 @@ class EventRegistrationTest extends TestCase
 
         $registration = Registration::where('user_id', $attendee->id)->where('event_id', $event->id)->sole();
         $this->assertSame(Registration::CONFIRMED, $registration->status);
+        $this->assertSame(Registration::PAYMENT_NOT_REQUIRED, $registration->payment_status);
+        $this->assertMatchesRegularExpression('/^EX-[A-Z0-9]{8}$/', $registration->reference_code);
+    }
+
+    public function test_a_paid_registration_holds_a_seat_until_the_payment_is_verified(): void
+    {
+        $attendee = User::factory()->create();
+        $event = Event::factory()->capacity(5)->create(['ticket_price' => 220]);
+
+        $this->actingAs($attendee)->post(route('registrations.store', $event), ['payment_method' => 'bank_transfer', 'payment_reference' => 'TRX-2026-4471'])
+            ->assertRedirectToRoute('registrations.index')
+            ->assertSessionHas('success');
+
+        $registration = Registration::where('user_id', $attendee->id)->where('event_id', $event->id)->sole();
+        $this->assertSame(Registration::PENDING, $registration->status);
+        $this->assertSame(Registration::PAYMENT_PENDING, $registration->payment_status);
+        $this->assertSame('TRX-2026-4471', $registration->payment_reference);
+        $this->assertSame(4, $event->fresh()->seatsLeft());
+        $this->actingAs($attendee)->get(route('registrations.pass', $registration))->assertForbidden();
         $this->assertMatchesRegularExpression('/^EX-[A-Z0-9]{8}$/', $registration->reference_code);
         $this->assertEquals(220, $registration->amount_paid);
     }
@@ -30,7 +49,7 @@ class EventRegistrationTest extends TestCase
     public function test_a_person_cannot_register_twice_for_the_same_event(): void
     {
         $attendee = User::factory()->create();
-        $event = Event::factory()->create();
+        $event = Event::factory()->create(['ticket_price' => 0]);
 
         $this->actingAs($attendee)->post(route('registrations.store', $event));
         $this->actingAs($attendee)->post(route('registrations.store', $event))->assertSessionHas('error', 'You are already registered for this event.');
@@ -63,8 +82,8 @@ class EventRegistrationTest extends TestCase
     public function test_a_cancelled_place_frees_a_seat_and_the_person_can_register_again(): void
     {
         $attendee = User::factory()->create();
-        $event = Event::factory()->capacity(1)->create();
-        $registration = Registration::factory()->for($event)->for($attendee)->create();
+        $event = Event::factory()->capacity(1)->create(['ticket_price' => 0]);
+        $registration = Registration::factory()->for($event)->for($attendee)->create(['amount_paid' => 0]);
 
         $this->actingAs($attendee)->delete(route('registrations.destroy', $registration))->assertSessionHas('success');
         $this->assertSame(Registration::CANCELLED, $registration->fresh()->status);

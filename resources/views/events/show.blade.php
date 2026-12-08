@@ -160,9 +160,9 @@
                 <div class="price" style="font-size:1.8rem">{{ $event->priceLabel() }}</div>
                 <p class="muted small">per attendee</p>
 
-                <div class="meter {{ $event->fillPercent() >= 85 ? 'hot' : '' }}"><span style="width: {{ $event->fillPercent() }}%"></span></div>
-                <p class="small" style="margin-top:6px">
-                    <strong>{{ number_format($event->seatsLeft()) }}</strong> of {{ number_format($event->capacity) }} seats left
+                <div class="meter {{ $event->fillPercent() >= 85 ? 'hot' : '' }}" data-seats-meter><span style="width: {{ $event->fillPercent() }}%"></span></div>
+                <p class="small" style="margin-top:6px" @if ($event->isPublic()) data-live-seats="{{ $event->id }}" @endif>
+                    <strong data-seats-left>{{ number_format($event->seatsLeft()) }}</strong> of {{ number_format($event->capacity) }} seats left
                 </p>
 
                 @if ($event->status === 'cancelled')
@@ -170,7 +170,16 @@
                         <strong>This event was cancelled.</strong> {{ $event->cancellation_reason }}
                     </div>
                 @endif
-                @if ($isRegistered && $event->status !== 'cancelled')
+                @if ($registration?->isPending() && $event->status !== 'cancelled')
+                    <div class="signal-inline signal-pending" role="status" data-pending-registration="{{ route('registrations.status', $registration) }}">
+                        @include('partials.icon', ['name' => 'clock'])
+                        <div>
+                            <strong>Payment awaiting verification</strong>
+                            <p>Your seat is held. Reference <span class="mono">{{ $registration->reference_code }}</span>; your entry pass is issued as soon as the payment is checked.</p>
+                        </div>
+                    </div>
+                    <p class="small" style="margin-top:10px"><a href="{{ route('registrations.index') }}">Go to my passes</a></p>
+                @elseif ($isRegistered && $event->status !== 'cancelled')
                     <div class="flash flash-success" style="margin-bottom:12px">
                         You are registered. Reference <strong class="mono">{{ $registration->reference_code }}</strong>
                     </div>
@@ -185,8 +194,27 @@
                     @endif
                 @elseif ($user->hasRole('attendee'))
                     @if ($state === 'open')
-                        <form method="POST" action="{{ route('registrations.store', $event) }}">
+                        <form method="POST" action="{{ route('registrations.store', $event) }}" class="register-form" data-busy-label="Registering…">
                             @csrf
+                            @if ((float) $event->ticket_price > 0)
+                                {{-- Payment is made outside the site; staff check the reference before the ticket is issued. --}}
+                                <fieldset class="payment-fields">
+                                    <legend>How did you pay?</legend>
+                                    @foreach (\App\Models\Registration::PAYMENT_METHODS as $value => $label)
+                                        <label class="choice">
+                                            <input type="radio" name="payment_method" value="{{ $value }}" required @checked(old('payment_method', 'bank_transfer') === $value)>
+                                            <span>{{ $label }}</span>
+                                        </label>
+                                    @endforeach
+                                    @error('payment_method')<p class="error" id="payment-method-error">{{ $message }}</p>@enderror
+                                    <label for="payment_reference">Transfer or purchase order reference</label>
+                                    <input id="payment_reference" name="payment_reference" type="text" maxlength="120" required autocomplete="off"
+                                           value="{{ old('payment_reference') }}" class="mono" placeholder="e.g. TRX-20261208-4471"
+                                           aria-describedby="payment-reference-help @error('payment_reference') payment-reference-error @enderror" @error('payment_reference') aria-invalid="true" @enderror>
+                                    <p class="muted small" id="payment-reference-help">Your seat is held at once. The ticket is issued when the chapter has checked the payment, usually within one working day.</p>
+                                    @error('payment_reference')<p class="error" id="payment-reference-error">{{ $message }}</p>@enderror
+                                </fieldset>
+                            @endif
                             <button class="btn btn-primary" type="submit">@include('partials.icon', ['name' => 'ticket'])Register for {{ $event->priceLabel() }}</button>
                         </form>
                         <p class="muted small" style="margin-top:10px">Registration closes {{ $event->registration_closes_at->format('M j, g:i A') }}.</p>

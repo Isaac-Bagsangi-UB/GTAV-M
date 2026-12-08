@@ -23,7 +23,7 @@ class EventController extends Controller
             ->when($request->filled('type'), fn ($q) => $q->where('type', $request->input('type')))
             ->when($request->filled('q'), fn ($q) => $q->where('title', 'like', '%'.$request->input('q').'%'))
             ->with('chapter')
-            ->withCount('confirmedRegistrations')
+            ->withCount(['confirmedRegistrations', 'pendingRegistrations'])
             ->orderBy('starts_at')
             ->paginate(min(50, max(1, $request->integer('per_page', 15))));
 
@@ -40,8 +40,8 @@ class EventController extends Controller
 
         $event->load([
             'chapter',
-            'children' => fn ($q) => $q->visibleToPublic()->withCount('confirmedRegistrations'),
-        ])->loadCount('confirmedRegistrations');
+            'children' => fn ($q) => $q->visibleToPublic()->withCount(['confirmedRegistrations', 'pendingRegistrations']),
+        ])->loadCount(['confirmedRegistrations', 'pendingRegistrations']);
 
         return new EventResource($event);
     }

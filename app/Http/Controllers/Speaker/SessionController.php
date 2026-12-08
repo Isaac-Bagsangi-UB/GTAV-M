@@ -37,7 +37,7 @@ class SessionController extends Controller
 
         $all = $request->user()->sessions()
             ->with(['chapter', 'materials'])
-            ->withCount('confirmedRegistrations')
+            ->withCount(['confirmedRegistrations', 'pendingRegistrations'])
             ->orderBy('starts_at')
             ->get();
 

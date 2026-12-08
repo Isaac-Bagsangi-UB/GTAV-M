@@ -4,6 +4,7 @@ use App\Http\Controllers\Admin\AuditLogController;
 use App\Http\Controllers\Admin\ChapterController;
 use App\Http\Controllers\Admin\MatrixController;
 use App\Http\Controllers\Admin\UserController;
+use App\Http\Controllers\Attendee\DashboardController as AttendeeDashboardController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\PasswordResetController;
 use App\Http\Controllers\Auth\RegisterController;
@@ -15,8 +16,10 @@ use App\Http\Controllers\Manage\EventController as ManageEventController;
 use App\Http\Controllers\Manage\EventLifecycleController;
 use App\Http\Controllers\Manage\EventSpeakerController;
 use App\Http\Controllers\Manage\EventStaffController;
+use App\Http\Controllers\Manage\PaymentController;
 use App\Http\Controllers\Manage\ReportController;
 use App\Http\Controllers\MaterialController;
+use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\RegistrationController;
 use App\Http\Controllers\SitemapController;
@@ -67,6 +70,12 @@ Route::middleware('auth')->group(function () {
     Route::post('/profile/photo', [ProfileController::class, 'updatePhoto'])->name('profile.photo.update');
     Route::delete('/profile/photo', [ProfileController::class, 'destroyPhoto'])->name('profile.photo.destroy');
 
+    // Everyone's own notifications: the full list, the polling feed used when the live connection drops, and read marks.
+    Route::get('/notifications', [NotificationController::class, 'index'])->name('notifications.index');
+    Route::get('/notifications/feed', [NotificationController::class, 'feed'])->name('notifications.feed');
+    Route::post('/notifications/read-all', [NotificationController::class, 'readAll'])->name('notifications.read-all');
+    Route::post('/notifications/{notification}/read', [NotificationController::class, 'read'])->name('notifications.read');
+
     // Workshop materials. Access is checked per event (gates in AppServiceProvider).
     Route::get('/materials/{material}', [MaterialController::class, 'download'])->name('materials.download');
     Route::post('/events/{event}/materials', [MaterialController::class, 'store'])->name('materials.store');
@@ -74,11 +83,17 @@ Route::middleware('auth')->group(function () {
 
     // Corporate Attendees
     Route::middleware('role:attendee')->group(function () {
+        Route::get('/my/dashboard', [AttendeeDashboardController::class, 'index'])->name('attendee.dashboard');
+        Route::get('/my/tickets', [AttendeeDashboardController::class, 'tickets'])->name('attendee.tickets');
+        Route::get('/my/certificates', [AttendeeDashboardController::class, 'certificates'])->name('attendee.certificates');
+        Route::get('/my/materials', [AttendeeDashboardController::class, 'materials'])->name('attendee.materials');
         Route::post('/events/{event}/register', [RegistrationController::class, 'store'])->name('registrations.store');
         Route::get('/my/registrations', [RegistrationController::class, 'index'])->name('registrations.index');
         Route::delete('/my/registrations/{registration}', [RegistrationController::class, 'destroy'])->name('registrations.destroy');
         Route::get('/my/registrations/{registration}/pass', [RegistrationController::class, 'pass'])->name('registrations.pass');
         Route::get('/my/registrations/{registration}/certificate', [RegistrationController::class, 'certificate'])->name('registrations.certificate');
+        Route::get('/my/registrations/{registration}/status', [RegistrationController::class, 'status'])->name('registrations.status');
+        Route::post('/my/registrations/{registration}/refund', [RegistrationController::class, 'requestRefund'])->middleware('throttle:10,1')->name('registrations.refund');
     });
 
     // Guest Speakers
@@ -90,6 +105,8 @@ Route::middleware('auth')->group(function () {
     // Venue Gate Staff only, as defined in the user characteristics.
     Route::middleware('role:gate_staff')->group(function () {
         Route::get('/gate', [ScannerController::class, 'index'])->name('gate.scanner');
+        Route::get('/gate/events', [ScannerController::class, 'events'])->name('gate.events');
+        Route::get('/gate/attendance', [ScannerController::class, 'attendance'])->middleware('throttle:gate')->name('gate.attendance');
         Route::get('/gate/search', [ScannerController::class, 'search'])->middleware('throttle:gate')->name('gate.search');
         Route::post('/gate/scan', [ScannerController::class, 'scan'])->middleware('throttle:gate')->name('gate.scan');
     });
@@ -106,6 +123,12 @@ Route::middleware('auth')->group(function () {
             ->whereIn('action', ['publish', 'unpublish', 'close_registration', 'reopen_registration', 'cancel', 'archive'])
             ->name('events.lifecycle');
         Route::resource('events', ManageEventController::class);
+
+        // Payments: verification (chapter managers and administrators) and refunds (administrators).
+        Route::get('/payments', [PaymentController::class, 'index'])->name('payments.index');
+        Route::post('/payments/{registration}/verify', [PaymentController::class, 'verify'])->name('payments.verify');
+        Route::post('/payments/{registration}/reject', [PaymentController::class, 'reject'])->name('payments.reject');
+        Route::post('/payments/{registration}/refund', [PaymentController::class, 'refund'])->name('payments.refund');
 
         // Reports (PDF)
         Route::get('/reports', [ReportController::class, 'index'])->name('reports.index');

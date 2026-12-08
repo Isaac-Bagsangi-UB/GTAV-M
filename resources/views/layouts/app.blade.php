@@ -35,8 +35,17 @@
     {{-- Fonts are self-hosted: no third-party request, and the two main faces start loading at once. --}}
     <link rel="preload" href="{{ asset('fonts/inter-latin.woff') }}" as="font" type="font/woff" crossorigin>
     <link rel="preload" href="{{ asset('fonts/cormorant-garamond-latin.woff') }}" as="font" type="font/woff" crossorigin>
-    <link rel="stylesheet" href="{{ asset('css/app.css') }}?v=84">
+    <link rel="stylesheet" href="{{ asset('css/app.css') }}?v=89">
     <script src="{{ asset('js/app.js') }}?v=24" defer></script>
+    @auth
+        {{-- Live notifications ("Signal"). Echo and pusher-js are only loaded when the site runs a Reverb server;
+             without it, signal.js keeps the bell current by polling the notification feed. --}}
+        @if (config('broadcasting.default') === 'reverb' && config('broadcasting.connections.reverb.key'))
+            <script src="{{ asset('js/vendor/pusher.min.js') }}?v=8.6.0" defer></script>
+            <script src="{{ asset('js/vendor/echo.min.js') }}?v=2.6.3" defer></script>
+        @endif
+        <script src="{{ asset('js/signal.js') }}?v=3" defer></script>
+    @endauth
     @auth
         {{-- Applies the folded sidebar before the first paint, so it does not open and then snap shut. --}}
         {{-- Folded when the person chose it, or by default on screens narrower than 1280 px until they unfold it. --}}
@@ -64,6 +73,7 @@
             $groups['Manage'] = [
                 ['Dashboard', 'manage.dashboard', 'manage.dashboard', 'grid'],
                 [$me->isAdmin() ? 'Event management' : 'My chapter events', 'manage.events.index', 'manage.events.*', 'calendar'],
+                ['Payments', 'manage.payments.index', 'manage.payments.*', 'card'],
                 [$me->isAdmin() ? 'Reports' : 'Chapter reports', 'manage.reports.index', 'manage.reports.*', 'chart'],
             ];
         }
@@ -77,19 +87,34 @@
         }
         $mine = [];
         if ($me && $me->hasRole('gate_staff')) {
-            $mine[] = ['Assigned events', 'gate.scanner', 'gate.*', 'scan'];
+            $mine[] = ['Scanner', 'gate.scanner', 'gate.scanner', 'scan'];
+            $mine[] = ['Assigned events', 'gate.events', 'gate.events', 'calendar'];
         }
         if ($me && $me->hasRole('speaker')) {
             $mine[] = ['Assigned events', 'speaker.sessions', 'speaker.*', 'mic'];
         }
         if ($me && $me->hasRole('attendee')) {
-            $mine[] = ['My registrations', 'registrations.index', 'registrations.*', 'ticket'];
+            $mine[] = ['Dashboard', 'attendee.dashboard', 'attendee.dashboard', 'grid'];
+            $mine[] = ['My registrations', 'registrations.index', 'registrations.*', 'list'];
+            $mine[] = ['My tickets', 'attendee.tickets', 'attendee.tickets', 'ticket'];
+            $mine[] = ['My certificates', 'attendee.certificates', 'attendee.certificates', 'star'];
+            $mine[] = ['Workshop materials', 'attendee.materials', 'attendee.materials', 'file'];
         }
         if ($mine) {
             $groups['My events'] = $mine;
         }
-        // Every visitor can browse the public event feed; it marks each user's own events.
-        $groups['Discover'] = [['Browse events', 'events.index', 'events.*', 'compass']];
+        if ($mine && $me->hasRole('gate_staff')) {
+            $groups = ['Gate operations' => $mine];
+            $mine = [];
+        }
+        // Every visitor can browse the public event feed; it marks each user's own events. Gate staff work from their
+        // assigned events only, so they get no catalog.
+        if (! $me || ! $me->hasRole('gate_staff')) {
+            $groups['Discover'] = [['Browse events', 'events.index', 'events.*', 'compass']];
+        }
+        if ($me && $me->hasRole('attendee')) {
+            $groups['Account'] = [['My profile', 'profile.edit', 'profile.*', 'user'], ['Notifications', 'notifications.index', 'notifications.*', 'bell']];
+        }
         if (! $me) {
             $groups['Discover'][] = ['Contact', 'contact', 'contact', 'mail'];
             $groups['Discover'][] = ['Log in', 'login', 'login', 'user'];
@@ -166,6 +191,34 @@
             {{-- The signed-in person, at the right end of the bar: a round photo (or person icon). It folds open to show who is
                  signed in, with My profile and Log out; it closes again on a second click, a click elsewhere or Escape. --}}
             @auth
+                @php
+                    $bellItems = $me->notifications()->limit(6)->get()->map(fn ($n) => \App\Support\SignalPresenter::present($n));
+                    $bellUnread = $me->unreadNotifications()->count();
+                @endphp
+                {{-- Notification bell. Works without JavaScript (the latest six and a link to all); signal.js keeps it live. --}}
+                <details class="signal-bell" data-signal-bell>
+                    <summary class="signal-bell-toggle" aria-label="Notifications{{ $bellUnread ? ', '.$bellUnread.' unread' : '' }}" data-signal-bell-label>
+                        @include('partials.icon', ['name' => 'bell'])
+                        <span class="signal-bell-count" data-signal-count @if (! $bellUnread) hidden @endif aria-hidden="true">{{ $bellUnread > 99 ? '99+' : $bellUnread }}</span>
+                    </summary>
+                    <div class="signal-bell-panel" role="region" aria-label="Latest notifications">
+                        <div class="signal-bell-head">
+                            <strong>Notifications</strong>
+                            <form method="POST" action="{{ route('notifications.read-all') }}" data-no-loading data-signal-read-all>
+                                @csrf
+                                <button class="link-button" type="submit">Mark all read</button>
+                            </form>
+                        </div>
+                        <ul class="signal-list" data-signal-list>
+                            @forelse ($bellItems as $item)
+                                @include('partials.signal-item', ['item' => $item])
+                            @empty
+                                <li class="signal-empty">You are all caught up.</li>
+                            @endforelse
+                        </ul>
+                        <a class="signal-bell-all" href="{{ route('notifications.index') }}">See all notifications @include('partials.icon', ['name' => 'arrow'])</a>
+                    </div>
+                </details>
                 <details class="nav-profile" data-nav-profile>
                     <summary class="nav-profile-toggle" aria-label="Account menu for {{ $me->name }}">
                         @include('partials.avatar', ['user' => $me, 'size' => 'sm'])
@@ -220,7 +273,9 @@
                      width="150" height="68" alt="GTAV-M home" loading="lazy">
             </a>
             <nav class="footer-links" aria-label="Footer">
-                <a href="{{ route('events.index') }}">Browse events</a>
+                @unless ($me?->hasRole('gate_staff'))
+                    <a href="{{ route('events.index') }}">Browse events</a>
+                @endunless
                 <a href="{{ route('contact') }}">Contact</a>
                 <a href="{{ route('privacy') }}">Privacy Policy</a>
                 <a href="{{ route('terms') }}">Terms &amp; Conditions</a>
@@ -240,6 +295,29 @@
         </div>
     </dialog>
 
+    @auth
+        {{-- Live regions for notifications: polite for routine updates, assertive only for urgent ones. Toasts are
+             shown in the visual stack; the text is announced here, so screen readers hear it once and focus never moves. --}}
+        <section class="signal-stack" data-signal-stack aria-label="Live updates"></section>
+        <div class="sr-only" role="status" aria-live="polite" aria-atomic="true" data-signal-polite></div>
+        <div class="sr-only" role="alert" aria-live="assertive" aria-atomic="true" data-signal-assertive></div>
+        @php
+            $reverbOn = config('broadcasting.default') === 'reverb' && config('broadcasting.connections.reverb.key');
+            $signalConfig = [
+                'user' => $me->id,
+                'feed' => route('notifications.feed'),
+                'readUrl' => route('notifications.read', ['notification' => '__ID__']),
+                'echo' => $reverbOn ? [
+                    'key' => config('broadcasting.connections.reverb.key'),
+                    'host' => config('broadcasting.connections.reverb.options.host'),
+                    'port' => (int) config('broadcasting.connections.reverb.options.port'),
+                    'scheme' => config('broadcasting.connections.reverb.options.scheme'),
+                    'authEndpoint' => url('/broadcasting/auth'),
+                ] : null,
+            ];
+        @endphp
+        <script type="application/json" id="signal-config">@json($signalConfig)</script>
+    @endauth
     @stack('scripts')
 </body>
 </html>

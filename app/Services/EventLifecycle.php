@@ -4,9 +4,13 @@ namespace App\Services;
 
 use App\Models\AuditLog;
 use App\Models\Event;
+use App\Models\Registration;
 use App\Models\User;
+use App\Notifications\CertificateAvailable;
 use App\Notifications\EventCancelled;
+use App\Notifications\EventCapacityReached;
 use App\Notifications\EventScheduleChanged;
+use App\Support\Recipients;
 use DateTimeInterface;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -314,11 +318,11 @@ class EventLifecycle
     {
         [$old, $new, $notified] = DB::transaction(function () use ($event, $data, $registrantsConfirmed) {
             $locked = Event::whereKey($event->getKey())->lockForUpdate()->firstOrFail();
-            $confirmed = $locked->confirmedRegistrations()->count();
+            $confirmed = $locked->registrations()->whereIn('status', Registration::HOLDS_SEAT)->count();
 
             if ($data['capacity'] < $confirmed) {
                 throw ValidationException::withMessages([
-                    'capacity' => "Capacity cannot go below the {$confirmed} confirmed registrations.",
+                    'capacity' => "Capacity cannot go below the {$confirmed} seats already taken (confirmed tickets and payments awaiting verification).",
                 ]);
             }
 
@@ -396,9 +400,27 @@ class EventLifecycle
                 new: ['phase' => $current],
                 automatic: true,
             );
+
+            $this->announcePhase($event, $current);
         }
 
         return true;
+    }
+
+    /**
+     * Tells the right people about a stage the event reached on its own: the last seat taken (its chapter's managers
+     * and administrators) or the event ending (attendees who were checked in, whose certificates are now ready).
+     */
+    private function announcePhase(Event $event, string $phase): void
+    {
+        if ($phase === 'registration_closed' && $event->seatsLeft() <= 0) {
+            Notification::send(Recipients::chapterManagers($event->chapter_id)->merge(Recipients::administrators())->unique('id'), new EventCapacityReached($event));
+        }
+
+        if ($phase === 'completed') {
+            $event->confirmedRegistrations()->whereNotNull('checked_in_at')->with('user')->get()
+                ->each(fn (Registration $registration) => $registration->user->notify(new CertificateAvailable($registration->setRelation('event', $event))));
+        }
     }
 
     private function readable(mixed $value): string

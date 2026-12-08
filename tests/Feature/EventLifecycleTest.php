@@ -112,7 +112,7 @@ class EventLifecycleTest extends TestCase
 
     public function test_taking_the_last_seat_closes_registration_and_the_next_person_is_turned_away(): void
     {
-        $event = Event::factory()->capacity(1)->create();
+        $event = Event::factory()->capacity(1)->create(['ticket_price' => 0]);
         [$first, $second] = User::factory()->count(2)->create();
 
         $this->actingAs($first)->post(route('registrations.store', $event))->assertSessionHasNoErrors();
@@ -133,7 +133,7 @@ class EventLifecycleTest extends TestCase
         $this->actingAs($manager)->put(route('manage.events.update', $event), $this->form($event, ['ticket_price' => 200]))
             ->assertSessionHasNoErrors();
         $late = User::factory()->create();
-        $this->actingAs($late)->post(route('registrations.store', $event));
+        $this->actingAs($late)->post(route('registrations.store', $event), ['payment_method' => 'company_invoice', 'payment_reference' => 'PO-88120']);
 
         $this->assertSame('150.00', $early->fresh()->amount_paid);
         $this->assertSame('200.00', $event->registrations()->where('user_id', $late->id)->sole()->amount_paid);

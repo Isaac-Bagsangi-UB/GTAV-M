@@ -5,9 +5,13 @@ namespace App\Http\Controllers;
 use App\Models\AuditLog;
 use App\Models\Event;
 use App\Models\Material;
+use App\Models\Registration;
+use App\Models\User;
+use App\Notifications\MaterialUploaded;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -47,6 +51,11 @@ class MaterialController extends Controller
             'size' => $file->getSize(),
         ]);
         AuditLog::record('material.uploaded', 'Uploaded "'.$data['title'].'" to "'.$event->title.'"', subject: $material, new: $material->only(['title', 'original_name', 'size']));
+
+        // Confirmed ticket holders hear about it.
+        $holders = User::active()->whereKeyNot($request->user()->id)
+            ->whereHas('registrations', fn ($q) => $q->where('event_id', $event->id)->where('status', Registration::CONFIRMED))->get();
+        Notification::send($holders, new MaterialUploaded($material->setRelation('event', $event)));
 
         return back()->with('success', 'Material uploaded. Registered attendees can download it now.');
     }
