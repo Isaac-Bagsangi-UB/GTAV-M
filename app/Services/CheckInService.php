@@ -44,7 +44,7 @@ class CheckInService
      * @var array<string, array{tone: string, instruction: string, label: string}>
      */
     public const VERDICTS = [
-        'admitted' => ['tone' => 'ok', 'instruction' => 'LET IN', 'label' => 'Admitted'],
+        'admitted' => ['tone' => 'ok', 'instruction' => 'LET IN', 'label' => 'Success'],
         'duplicate' => ['tone' => 'warn', 'instruction' => 'ALREADY INSIDE', 'label' => 'Already inside'],
         'invalid' => ['tone' => 'bad', 'instruction' => 'DO NOT LET IN', 'label' => 'Invalid ticket'],
         'wrong_event' => ['tone' => 'bad', 'instruction' => 'DO NOT LET IN', 'label' => 'Wrong event'],

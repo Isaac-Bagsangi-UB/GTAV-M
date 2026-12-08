@@ -50,7 +50,7 @@
             </section>
 
             <section class="gate-stats" aria-label="Live entry figures" data-gate-channel="{{ $event->id }}">
-                <div class="gate-stat is-ok"><span class="gate-stat-label">@include('partials.icon', ['name' => 'check'])Admitted</span><strong id="stat-in" data-stat="checked_in">{{ number_format($attendance['checked_in']) }}</strong><span class="gate-stat-note">unique entries</span></div>
+                <div class="gate-stat is-ok"><span class="gate-stat-label">@include('partials.icon', ['name' => 'check'])Success</span><strong id="stat-in" data-stat="checked_in">{{ number_format($attendance['checked_in']) }}</strong><span class="gate-stat-note">unique entries</span></div>
                 <div class="gate-stat is-warn"><span class="gate-stat-label">@include('partials.icon', ['name' => 'refresh'])Duplicates</span><strong data-stat="duplicates">{{ number_format($attendance['duplicates']) }}</strong><span class="gate-stat-note">repeat scans refused</span></div>
                 <div class="gate-stat is-bad"><span class="gate-stat-label">@include('partials.icon', ['name' => 'close'])Invalid</span><strong data-stat="invalid">{{ number_format($attendance['invalid']) }}</strong><span class="gate-stat-note">unknown codes</span></div>
                 <div class="gate-stat is-bad"><span class="gate-stat-label">@include('partials.icon', ['name' => 'alert'])Other refusals</span><strong data-stat="rejected">{{ number_format($attendance['rejected']) }}</strong><span class="gate-stat-note">voided, wrong event, timing</span></div>
