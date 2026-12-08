@@ -3,10 +3,12 @@
 use App\Http\Middleware\EnsureAccountIsActive;
 use App\Http\Middleware\EnsureRole;
 use App\Http\Middleware\SecurityHeaders;
+use App\Models\AuditLog;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
+use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -28,6 +30,19 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->append(SecurityHeaders::class);
     })
     ->withExceptions(function (Exceptions $exceptions) {
+        // Every refused request (wrong role, another chapter's record, a deactivated account) goes into the audit log.
+        $exceptions->render(function (HttpExceptionInterface $e, Request $request) {
+            if ($e->getStatusCode() === 403) {
+                AuditLog::record(
+                    'access.denied',
+                    'Refused '.$request->method().' /'.ltrim($request->path(), '/').($e->getMessage() !== '' ? ': '.$e->getMessage() : ''),
+                    status: AuditLog::DENIED,
+                );
+            }
+
+            return null;
+        });
+
         // The REST API always answers in JSON, even when the client forgets the Accept header.
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request, Throwable $e) => $request->is('api/*') || $request->expectsJson()

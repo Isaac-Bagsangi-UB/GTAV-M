@@ -23,7 +23,8 @@ class EventSpeakerController extends Controller
         ]);
 
         $event->speakers()->syncWithoutDetaching([$data['user_id'] => ['topic' => $data['topic'] ?? null]]);
-        AuditLog::record('event.speaker_assigned', 'Assigned speaker #'.$data['user_id'].' to "'.$event->title.'"');
+        $speaker = User::find($data['user_id']);
+        AuditLog::record('event.speaker_assigned', 'Assigned speaker '.$speaker->name.' to "'.$event->title.'"', subject: $event, new: ['speaker' => $speaker->name, 'topic' => $data['topic'] ?? null]);
 
         return back()->with('success', 'Speaker assigned.');
     }
@@ -33,7 +34,7 @@ class EventSpeakerController extends Controller
         Gate::authorize('manage-event', $event);
 
         $event->speakers()->detach($user->id);
-        AuditLog::record('event.speaker_removed', 'Removed speaker '.$user->name.' from "'.$event->title.'"');
+        AuditLog::record('event.speaker_removed', 'Removed speaker '.$user->name.' from "'.$event->title.'"', subject: $event, old: ['speaker' => $user->name]);
 
         return back()->with('success', 'Speaker removed from this event.');
     }

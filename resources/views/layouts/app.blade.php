@@ -35,8 +35,8 @@
     {{-- Fonts are self-hosted: no third-party request, and the two main faces start loading at once. --}}
     <link rel="preload" href="{{ asset('fonts/inter-latin.woff') }}" as="font" type="font/woff" crossorigin>
     <link rel="preload" href="{{ asset('fonts/cormorant-garamond-latin.woff') }}" as="font" type="font/woff" crossorigin>
-    <link rel="stylesheet" href="{{ asset('css/app.css') }}?v=71">
-    <script src="{{ asset('js/app.js') }}?v=22" defer></script>
+    <link rel="stylesheet" href="{{ asset('css/app.css') }}?v=75">
+    <script src="{{ asset('js/app.js') }}?v=23" defer></script>
     @auth
         {{-- Applies the folded sidebar before the first paint, so it does not open and then snap shut. --}}
         {{-- Folded when the person chose it, or by default on screens narrower than 1280 px until they unfold it. --}}

@@ -73,7 +73,7 @@ class UserController extends Controller
 
         $user = User::create($this->withChapterRule($data) + ['password' => Str::random(40)]);
         Password::sendResetLink(['email' => $user->email]);
-        AuditLog::record('user.created', 'Created account '.$user->email.' with role '.$user->roleLabel());
+        AuditLog::record('user.created', 'Created account '.$user->email.' with role '.$user->roleLabel(), subject: $user, new: $this->accessSnapshot($user));
 
         return redirect()->route('admin.users.index')
             ->with('success', 'Account created. '.$user->first_name.' has been emailed a link to set a password.');
@@ -97,10 +97,16 @@ class UserController extends Controller
         }
 
         $oldRole = $user->roleLabel();
+        $before = $this->accessSnapshot($user);
         $user->update($data);
+        $after = $this->accessSnapshot($user->load('chapter'));
+        $changed = array_keys(array_diff_assoc($after, $before));
         AuditLog::record(
             'user.updated',
-            'Updated access for '.$user->email.($oldRole !== $user->roleLabel() ? ': role changed from '.$oldRole.' to '.$user->roleLabel() : '')
+            'Updated access for '.$user->email.($oldRole !== $user->roleLabel() ? ': role changed from '.$oldRole.' to '.$user->roleLabel() : ''),
+            subject: $user,
+            old: array_intersect_key($before, array_flip($changed)),
+            new: array_intersect_key($after, array_flip($changed)),
         );
 
         return redirect()->route('admin.users.index')->with('success', 'Access updated.');
@@ -116,7 +122,7 @@ class UserController extends Controller
         if ($user->isActive()) {
             $user->forceFill(['deactivated_at' => now(), 'remember_token' => Str::random(60)])->save();
             $user->tokens()->delete();
-            AuditLog::record('user.deactivated', 'Deactivated account '.$user->email);
+            AuditLog::record('user.deactivated', 'Deactivated account '.$user->email, subject: $user, old: ['status' => 'Active'], new: ['status' => 'Deactivated']);
         }
 
         return back()->with('success', $user->name.' has been deactivated and can no longer sign in.');
@@ -126,7 +132,7 @@ class UserController extends Controller
     {
         if (! $user->isActive()) {
             $user->forceFill(['deactivated_at' => null])->save();
-            AuditLog::record('user.reactivated', 'Reactivated account '.$user->email);
+            AuditLog::record('user.reactivated', 'Reactivated account '.$user->email, subject: $user, old: ['status' => 'Deactivated'], new: ['status' => 'Active']);
         }
 
         return back()->with('success', $user->name.' can sign in again.');
@@ -140,9 +146,19 @@ class UserController extends Controller
         }
 
         Password::sendResetLink(['email' => $user->email]);
-        AuditLog::record('user.password_reset_sent', 'Sent a password reset link to '.$user->email);
+        AuditLog::record('user.password_reset_sent', 'Sent a password reset link to '.$user->email, subject: $user);
 
         return back()->with('success', 'A password reset link has been sent to '.$user->email.'.');
+    }
+
+    /**
+     * The access an account has, in words, for the audit trail.
+     *
+     * @return array{role: string, chapter: string}
+     */
+    private function accessSnapshot(User $user): array
+    {
+        return ['role' => $user->roleLabel(), 'chapter' => $user->chapter?->name ?? 'No chapter'];
     }
 
     /**

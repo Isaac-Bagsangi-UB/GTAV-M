@@ -53,7 +53,7 @@ class EventController extends Controller
         $data['created_by'] = $request->user()->id;
         $event = Event::create($data);
         $this->applyCover($event, $request, $cover);
-        AuditLog::record('event.created', 'Created event "'.$event->title.'"');
+        AuditLog::record('event.created', 'Created event "'.$event->title.'"', subject: $event, new: $event->only(['title', 'status', 'starts_at', 'ends_at', 'capacity', 'ticket_price', 'chapter_id']));
 
         return redirect()->route('manage.events.show', $event)->with('success', 'Event created.');
     }
@@ -97,8 +97,15 @@ class EventController extends Controller
         $cover = $this->validatedCover($request);
 
         $event->update($data);
+        [$old, $new] = AuditLog::changesOf($event);
         $this->applyCover($event, $request, $cover);
-        AuditLog::record('event.updated', 'Updated event "'.$event->title.'" (status '.$event->status.', capacity '.$event->capacity.')');
+        AuditLog::record(
+            'event.updated',
+            'Updated event "'.$event->title.'"'.($new ? ': changed '.implode(', ', array_map(fn ($field) => str_replace('_', ' ', $field), array_keys($new))) : ' (no field changes)'),
+            subject: $event,
+            old: $old,
+            new: $new,
+        );
 
         return redirect()->route('manage.events.show', $event)->with('success', 'Event updated.');
     }
@@ -114,7 +121,7 @@ class EventController extends Controller
         $coverPath = $event->cover_path;
         $event->delete();
         $this->deleteCoverFile($coverPath);
-        AuditLog::record('event.deleted', 'Deleted event "'.$event->title.'"');
+        AuditLog::record('event.deleted', 'Deleted event "'.$event->title.'"', subject: $event, old: $event->only(['title', 'status', 'starts_at', 'capacity']));
 
         return redirect()->route('manage.events.index')->with('success', 'Event deleted.');
     }
@@ -125,7 +132,7 @@ class EventController extends Controller
         Gate::authorize('manage-event', $event);
 
         $filename = 'registrations-event-'.$event->id.'.csv';
-        AuditLog::record('report.generated', 'Exported the registration list (CSV) for "'.$event->title.'"');
+        AuditLog::record('report.generated', 'Exported the registration list (CSV) for "'.$event->title.'"', subject: $event);
 
         return response()->streamDownload(function () use ($event) {
             $out = fopen('php://output', 'w');
@@ -177,7 +184,7 @@ class EventController extends Controller
                 'cover_credit' => $cover['cover_credit'] ?? null,
             ])->save();
             $this->deleteCoverFile($oldPath, $event);
-            AuditLog::record('event.cover_uploaded', 'Uploaded a cover photo for "'.$event->title.'"');
+            AuditLog::record('event.cover_uploaded', 'Uploaded a cover photo for "'.$event->title.'"', subject: $event);
 
             return;
         }
@@ -185,7 +192,7 @@ class EventController extends Controller
         if (! empty($cover['remove_cover']) && $oldPath) {
             $event->forceFill(['cover_path' => null, 'cover_credit' => null])->save();
             $this->deleteCoverFile($oldPath, $event);
-            AuditLog::record('event.cover_removed', 'Removed the cover photo of "'.$event->title.'"');
+            AuditLog::record('event.cover_removed', 'Removed the cover photo of "'.$event->title.'"', subject: $event);
 
             return;
         }

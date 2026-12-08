@@ -463,4 +463,63 @@
         if (!href || href.charAt(0) === '#' || link.origin !== window.location.origin) return;
         startProgress();
     });
+
+    /* ---- Audit Logs: Refresh and Export show they are working; "View" opens the entry in a dialog ----
+       Without this script "View" opens the entry's own page, and both buttons are ordinary links. */
+    document.querySelectorAll('[data-refresh], [data-export]').forEach(function (button) {
+        button.addEventListener('click', function () {
+            button.classList.add('is-loading');
+            button.setAttribute('aria-busy', 'true');
+            if (button.hasAttribute('data-export')) setTimeout(stopProgress, 2500);
+        });
+    });
+
+    var auditDialog = document.getElementById('audit-dialog');
+    if (auditDialog && typeof auditDialog.showModal === 'function' && window.fetch) {
+        var auditBody = auditDialog.querySelector('[data-dialog-body]');
+        var auditRequest = 0;
+        var showAuditMessage = function (text, href) {
+            auditBody.innerHTML = '';
+            var box = document.createElement('div');
+            box.className = 'al-dialog-state';
+            var line = document.createElement('p');
+            line.textContent = text;
+            box.appendChild(line);
+            if (href) {
+                var link = document.createElement('a');
+                link.className = 'btn btn-sm';
+                link.href = href;
+                link.textContent = 'Open it on its own page';
+                box.appendChild(link);
+            }
+            auditBody.appendChild(box);
+        };
+
+        document.addEventListener('click', function (event) {
+            var link = event.target.closest ? event.target.closest('a[data-audit-detail]') : null;
+            if (!link || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+            event.preventDefault();
+
+            var request = ++auditRequest;
+            auditBody.innerHTML = '<div class="al-dialog-state" role="status"><span class="al-spinner" aria-hidden="true"></span><p>Loading the details…</p></div>';
+            auditDialog.showModal();
+
+            fetch(link.href, { headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'text/html' }, credentials: 'same-origin' })
+                .then(function (response) {
+                    if (!response.ok) throw new Error(String(response.status));
+                    return response.text();
+                })
+                .then(function (html) {
+                    if (request === auditRequest) auditBody.innerHTML = html;
+                })
+                .catch(function () {
+                    if (request === auditRequest) showAuditMessage('The details could not be loaded. Check your connection and try again.', link.href);
+                });
+        });
+
+        auditDialog.querySelector('[data-dialog-close]').addEventListener('click', function () { auditDialog.close(); });
+        auditDialog.addEventListener('click', function (event) {
+            if (event.target === auditDialog) auditDialog.close();
+        });
+    }
 })();
