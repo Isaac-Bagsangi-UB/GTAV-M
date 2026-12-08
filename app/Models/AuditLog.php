@@ -95,6 +95,15 @@ class AuditLog extends Model
         'event.created' => 'Created event',
         'event.updated' => 'Updated event',
         'event.deleted' => 'Deleted event',
+        'event.delete_refused' => 'Refused event deletion',
+        'event.published' => 'Published event',
+        'event.unpublished' => 'Unpublished event',
+        'event.registration_closed' => 'Closed registration',
+        'event.registration_reopened' => 'Reopened registration',
+        'event.cancelled' => 'Cancelled event',
+        'event.archived' => 'Archived event',
+        'event.phase_changed' => 'Lifecycle stage changed',
+        'event.registrants_notified' => 'Notified registrants',
         'event.cover_uploaded' => 'Uploaded cover photo',
         'event.cover_removed' => 'Removed cover photo',
         'event.speaker_assigned' => 'Assigned speaker',
@@ -150,6 +159,7 @@ class AuditLog extends Model
      * @param  Model|null  $subject  the record the action affected
      * @param  array<string, mixed>  $old  values before a change
      * @param  array<string, mixed>  $new  values after a change
+     * @param  bool  $automatic  done by the system (e.g. the scheduler), so no person is named even if one is signed in
      */
     public static function record(
         string $action,
@@ -159,9 +169,10 @@ class AuditLog extends Model
         ?Model $subject = null,
         array $old = [],
         array $new = [],
+        bool $automatic = false,
     ): ?self {
         try {
-            $user ??= auth()->user();
+            $user ??= $automatic ? null : auth()->user();
             $request = request();
 
             return static::create([

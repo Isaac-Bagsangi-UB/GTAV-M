@@ -2111,7 +2111,6 @@ form.ua-card .ua-card-head:not(:first-child) { margin-top: 10px; padding-top: 22
 .ua-danger .ua-card-head h2 .icon { color: var(--red); }
 @media (max-width: 767px) {
     .ua-card { padding: 20px; }
-    .users-actions { flex-direction: column; align-items: flex-end; gap: 8px; }
 }
 
 /* ---------- Audit Logs ---------- */
@@ -2306,4 +2305,124 @@ form.ua-card .ua-card-head:not(:first-child) { margin-top: 10px; padding-top: 22
     .btn:hover .icon, .link-icon:hover .icon, .toolbar-toggle:hover .icon { transform: none !important; }
     .btn.is-error { animation: none; }
     .btn.is-success::after { transform: rotate(45deg) scale(1); animation: none; }
+}
+
+/* =========================================================================
+   Event lifecycle: stage badges, notices, locked fields, form footer,
+   the Lifecycle and Actions cards and the event history.
+   ========================================================================= */
+.badge-pub-published { background: var(--green-bg); color: var(--green); border-color: rgba(111, 207, 151, .28); }
+.badge-pub-draft { background: rgba(212, 175, 55, .1); color: var(--gold-soft); border-color: var(--line-strong); }
+.badge-pub-unpublished { color: var(--text-3); border-style: dashed; }
+.badge-phase-draft { background: rgba(212, 175, 55, .1); color: var(--gold-soft); border-color: var(--line-strong); }
+.badge-phase-unpublished, .badge-phase-archived { color: var(--text-3); border-style: dashed; }
+.badge-phase-opens_soon { background: rgba(212, 175, 55, .08); color: var(--gold); border-color: var(--line-strong); }
+.badge-phase-registration_open { background: var(--green-bg); color: var(--green); border-color: rgba(111, 207, 151, .28); }
+.badge-phase-registration_closed { background: rgba(232, 166, 90, .11); color: var(--amber); border-color: rgba(232, 166, 90, .3); }
+.badge-phase-ongoing { background: rgba(120, 190, 230, .1); color: #9CCFEC; border-color: rgba(120, 190, 230, .3); }
+.badge-phase-completed { color: var(--text-2); }
+.badge-phase-cancelled { background: var(--red-bg); color: var(--red); border-color: rgba(240, 138, 128, .3); }
+
+.notice { display: flex; gap: 14px; align-items: flex-start; padding: 16px 20px; margin-bottom: 24px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--glass-2); color: var(--text-2); }
+.notice > .icon { flex: none; width: 20px; height: 20px; margin-top: 2px; color: var(--gold); }
+.notice strong { color: var(--text); }
+.notice .check { margin: 12px 0 0; }
+.notice-warn { border-color: rgba(232, 166, 90, .3); background: rgba(232, 166, 90, .07); }
+.notice-warn > .icon { color: var(--amber); }
+.notice-danger { border-color: rgba(240, 138, 128, .3); background: var(--red-bg); }
+.notice-danger > .icon { color: var(--red); }
+
+.hint-locked { display: flex; align-items: center; gap: 6px; color: var(--gold-soft); }
+.hint-locked .icon { width: 14px; height: 14px; flex: none; }
+input:disabled, select:disabled, textarea:disabled { opacity: .55; cursor: not-allowed; }
+
+/* Form footer: the primary action first, Cancel beside it, a note on the right */
+.form-footer { display: flex; align-items: center; justify-content: space-between; gap: 12px 24px; flex-wrap: wrap; padding-top: 24px; margin-top: 4px; border-top: 1px solid var(--hairline); }
+.form-footer-actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.form-footer-note { margin: 0; max-width: 46ch; }
+
+/* Lifecycle and Actions cards */
+.lc-grid { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 24px; margin-bottom: 32px; align-items: start; }
+.lc-card { padding: 26px 28px; }
+.lc-subhead { font-family: var(--body); font-size: .72rem; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: var(--text-3); margin: 24px 0 12px; }
+
+.lc-steps { list-style: none; margin: 4px 0 22px; padding: 0; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.lc-steps li { position: relative; display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; color: var(--text-3); font-size: .72rem; line-height: 1.3; }
+.lc-steps li::before { content: ""; position: absolute; top: 6px; right: 50%; width: 100%; height: 2px; background: var(--hairline); z-index: 0; }
+.lc-steps li:first-child::before { display: none; }
+.lc-dot { position: relative; z-index: 1; width: 14px; height: 14px; border-radius: 50%; background: var(--bg-2); border: 2px solid rgba(255, 255, 255, .18); }
+.lc-steps li.is-done { color: var(--text-2); }
+.lc-steps li.is-done::before, .lc-steps li.is-current::before { background: var(--gold-deep); }
+.lc-steps li.is-done .lc-dot { background: var(--gold-deep); border-color: var(--gold-deep); }
+.lc-steps li.is-current { color: var(--gold-soft); font-weight: 600; }
+.lc-steps li.is-current .lc-dot { background: var(--gold); border-color: var(--gold-soft); box-shadow: 0 0 0 4px rgba(212, 175, 55, .18); }
+.lc-steps[data-cancelled] li { opacity: .5; }
+
+.lc-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 24px; margin: 0; }
+.lc-facts dt { font-size: .7rem; letter-spacing: .12em; text-transform: uppercase; color: var(--text-3); margin-bottom: 4px; }
+.lc-facts dd { margin: 0; color: var(--text); font-size: .92rem; }
+
+.lc-checklist { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.lc-checklist li { display: flex; gap: 10px; align-items: flex-start; font-size: .9rem; color: var(--text); }
+.lc-checklist .icon { flex: none; width: 18px; height: 18px; margin-top: 2px; color: var(--red); }
+.lc-checklist li.is-ok { color: var(--text-2); }
+.lc-checklist li.is-ok .icon { color: var(--green); }
+
+.lc-action { display: flex; align-items: center; justify-content: space-between; gap: 12px 20px; flex-wrap: wrap; padding: 16px 0; border-top: 1px solid var(--hairline); }
+.ua-card-head + .lc-action { border-top: 0; padding-top: 0; }
+.lc-action-text { flex: 1 1 220px; min-width: 0; }
+.lc-action-text strong { color: var(--text); font-size: .95rem; }
+.lc-action-text p { margin: 4px 0 0; }
+.lc-action > form, .lc-action > .btn { flex: none; }
+.lc-why { display: flex; align-items: center; gap: 6px; font-size: .82rem; color: var(--amber); }
+.lc-why .icon { width: 14px; height: 14px; flex: none; }
+
+.lc-danger { margin-top: 12px; padding-top: 4px; border-top: 1px solid rgba(240, 138, 128, .22); }
+.lc-danger .lc-subhead { color: var(--red); margin-top: 18px; }
+.ua-card-head + .lc-danger { margin-top: 0; padding-top: 0; border-top: 0; }
+.ua-card-head + .lc-danger .lc-subhead { margin-top: 0; }
+.lc-danger .lc-subhead + .lc-action { border-top: 0; padding-top: 0; }
+
+.lc-cancel { flex: none; }
+.lc-cancel > summary { list-style: none; }
+.lc-cancel > summary::-webkit-details-marker { display: none; }
+.lc-cancel[open] { flex: 1 1 100%; }
+.lc-cancel[open] > summary { display: none; }
+.lc-cancel form { padding: 18px; border: 1px solid rgba(240, 138, 128, .25); border-radius: var(--radius-sm); background: rgba(240, 138, 128, .05); }
+.lc-cancel textarea { min-height: 90px; }
+
+/* Event history */
+.lc-history { padding: 26px 28px; margin-top: 32px; }
+.lc-timeline { list-style: none; margin: 0; padding: 0; }
+.lc-timeline li { display: grid; grid-template-columns: 170px minmax(0, 1fr); gap: 16px; padding: 14px 0; border-top: 1px solid var(--hairline); }
+.lc-timeline li:first-child { border-top: 0; padding-top: 0; }
+.lc-timeline time { font-size: .82rem; color: var(--text-3); font-variant-numeric: tabular-nums; }
+.lc-timeline strong { color: var(--text); font-size: .92rem; margin-right: 6px; }
+
+@media (max-width: 1100px) {
+    .lc-grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 639px) {
+    .lc-card, .lc-history { padding: 22px 20px; }
+    .lc-steps { grid-template-columns: 1fr; gap: 10px; }
+    .lc-steps li { flex-direction: row; text-align: left; }
+    .lc-steps li::before { display: none; }
+    .lc-facts { grid-template-columns: 1fr; }
+    .lc-timeline li { grid-template-columns: 1fr; gap: 4px; }
+    .lc-action > form, .lc-action > .btn, .lc-cancel { flex: 1 1 100%; }
+    .lc-action > form .btn, .lc-action > .btn, .lc-cancel > summary { width: 100%; }
+    .form-footer-actions { width: 100%; }
+    .form-footer-actions .btn { flex: 1 1 auto; }
+}
+
+/* Table row actions: one labelled main action, then icon buttons, always on one line and aligned across rows */
+.users-actions.row-actions { flex-wrap: nowrap; gap: 8px; }
+.btn-icon-spacer { display: inline-block; flex: none; width: var(--btn-h-sm); height: var(--btn-h-sm); }
+
+/* A separate card for irreversible actions, below the form it belongs to */
+.danger-zone { padding: 8px 28px 12px; margin-top: 24px; border-color: rgba(240, 138, 128, .22); }
+.danger-zone .lc-subhead { color: var(--red); margin: 18px 0 4px; }
+.danger-zone .lc-action { border-top: 0; }
+@media (max-width: 639px) {
+    .danger-zone { padding: 6px 20px 10px; }
 }

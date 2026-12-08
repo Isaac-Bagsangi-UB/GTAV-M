@@ -17,6 +17,10 @@ class EventSpeakerController extends Controller
     {
         Gate::authorize('manage-event', $event);
 
+        if ($event->isReadOnly()) {
+            return back()->with('error', 'This event is archived and read-only.');
+        }
+
         $data = $request->validate([
             'user_id' => ['required', Rule::exists('users', 'id')->where('role', User::ROLE_SPEAKER)],
             'topic' => ['nullable', 'string', 'max:160'],
@@ -32,6 +36,10 @@ class EventSpeakerController extends Controller
     public function destroy(Event $event, User $user): RedirectResponse
     {
         Gate::authorize('manage-event', $event);
+
+        if ($event->isReadOnly()) {
+            return back()->with('error', 'This event is archived and read-only.');
+        }
 
         $event->speakers()->detach($user->id);
         AuditLog::record('event.speaker_removed', 'Removed speaker '.$user->name.' from "'.$event->title.'"', subject: $event, old: ['speaker' => $user->name]);

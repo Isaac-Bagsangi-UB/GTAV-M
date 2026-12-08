@@ -115,11 +115,9 @@ class EventBrowseController extends Controller
     {
         $user = $request->user();
 
-        // Drafts and cancelled events are only visible to the people who manage them.
-        abort_unless(
-            $event->status === 'published' || ($user && Gate::forUser($user)->allows('manage-event', $event)),
-            404
-        );
+        // Drafts, unpublished and cancelled events are visible to the people who manage them, and to anyone who holds
+        // a ticket for them, so ticket holders can still read what happened.
+        abort_unless($this->isVisibleTo($event, $user), 404);
 
         $event->load([
             'chapter',
@@ -147,10 +145,7 @@ class EventBrowseController extends Controller
     {
         $user = $request->user();
 
-        abort_unless(
-            $event->status === 'published' || ($user && Gate::forUser($user)->allows('manage-event', $event)),
-            404
-        );
+        abort_unless($this->isVisibleTo($event, $user), 404);
         abort_unless($event->cover_path && Storage::disk('local')->exists($event->cover_path), 404);
 
         return Storage::disk('local')->response($event->cover_path, null, [
@@ -189,5 +184,18 @@ class EventBrowseController extends Controller
                 'validFrom' => $event->registration_opens_at->toIso8601String(),
             ],
         ], fn ($value) => $value !== null), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP);
+    }
+
+    /** Published events are public; any other event only for its managers and its ticket holders. */
+    private function isVisibleTo(Event $event, ?User $user): bool
+    {
+        if ($event->status === 'published') {
+            return true;
+        }
+
+        return $user !== null && (
+            Gate::forUser($user)->allows('manage-event', $event)
+            || $event->registrations()->where('user_id', $user->id)->exists()
+        );
     }
 }

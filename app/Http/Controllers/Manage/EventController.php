@@ -8,6 +8,7 @@ use App\Models\Chapter;
 use App\Models\Event;
 use App\Models\User;
 use App\Services\ChapterReportService;
+use App\Services\EventLifecycle;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
@@ -23,8 +24,11 @@ class EventController extends Controller
 {
     public function index(Request $request, ChapterReportService $reports): View
     {
+        $phase = array_key_exists((string) $request->input('phase'), Event::PHASES) ? $request->input('phase') : null;
+
+        // Archived events leave the working list; the Archived filter (and every report) still finds them.
         $events = $reports->eventsQuery($this->scopeChapterId($request))
-            ->when($request->filled('status'), fn ($q) => $q->where('status', $request->input('status')))
+            ->when($phase, fn ($q) => $q->where('recorded_phase', $phase), fn ($q) => $q->whereNull('archived_at'))
             ->when($request->filled('q'), fn ($q) => $q->where('title', 'like', '%'.$request->input('q').'%'))
             ->orderByDesc('starts_at')
             ->paginate(15)
@@ -50,22 +54,35 @@ class EventController extends Controller
         $data = $this->validated($request);
         $cover = $this->validatedCover($request);
 
+        // Every event starts as a draft and is published from its page, once the publishing checklist passes.
         $data['created_by'] = $request->user()->id;
+        $data['status'] = 'draft';
         $event = Event::create($data);
+        app(EventLifecycle::class)->syncPhase($event, log: false);
         $this->applyCover($event, $request, $cover);
         AuditLog::record('event.created', 'Created event "'.$event->title.'"', subject: $event, new: $event->only(['title', 'status', 'starts_at', 'ends_at', 'capacity', 'ticket_price', 'chapter_id']));
 
-        return redirect()->route('manage.events.show', $event)->with('success', 'Event created.');
+        return redirect()->route('manage.events.show', $event)->with('success', 'Draft created. Publish it when the checklist is complete.');
     }
 
-    public function show(Request $request, Event $event, ChapterReportService $reports): View
+    public function show(Request $request, Event $event, ChapterReportService $reports, EventLifecycle $lifecycle): View
     {
         Gate::authorize('manage-event', $event);
 
-        $event = $reports->eventsQuery()->with('speakers')->findOrFail($event->id);
+        $event = $reports->eventsQuery()->with(['speakers', 'canceller'])->findOrFail($event->id);
+        $lifecycle->syncPhase($event);
 
         return view('manage.events.show', [
             'event' => $event,
+            'actions' => $lifecycle->actions($event, $request->user()),
+            'checklist' => in_array($event->phase(), ['draft', 'unpublished'], true) ? $lifecycle->publishChecklist($event, $request->user()) : [],
+            'editBlocker' => $lifecycle->editBlocker($event),
+            'history' => AuditLog::with('user')
+                ->where('subject_type', 'Event')
+                ->where('subject_id', $event->id)
+                ->latest('id')
+                ->limit(8)
+                ->get(),
             'children' => $reports->eventsQuery()->where('parent_id', $event->id)->orderBy('starts_at')->get(),
             // ?attendance=1 narrows the list to the attendance record: who checked in, and when.
             'registrations' => $event->registrations()->with('user')
@@ -82,40 +99,65 @@ class EventController extends Controller
         ]);
     }
 
-    public function edit(Request $request, Event $event): View
+    public function edit(Request $request, Event $event, EventLifecycle $lifecycle): View|RedirectResponse
     {
         Gate::authorize('manage-event', $event);
 
-        return view('manage.events.form', $this->formData($request, $event));
+        if ($blocker = $lifecycle->editBlocker($event)) {
+            return redirect()->route('manage.events.show', $event)->with('error', $blocker);
+        }
+
+        return view('manage.events.form', $this->formData($request, $event) + [
+            'locked' => $lifecycle->lockedFields($event),
+            'ticketHolders' => $event->confirmedRegistrations()->count(),
+        ]);
     }
 
-    public function update(Request $request, Event $event): RedirectResponse
+    public function update(Request $request, Event $event, EventLifecycle $lifecycle): RedirectResponse
     {
         Gate::authorize('manage-event', $event);
+
+        if ($blocker = $lifecycle->editBlocker($event)) {
+            return redirect()->route('manage.events.show', $event)->with('error', $blocker);
+        }
+
+        // Locked fields keep their current values whatever the request says (their inputs are disabled on the form).
+        foreach (array_keys($lifecycle->lockedFields($event)) as $field) {
+            $value = $event->getAttribute($field);
+            $request->merge([$field => $value instanceof \DateTimeInterface ? $value->format('Y-m-d\TH:i') : $value]);
+        }
 
         $data = $this->validated($request, $event);
         $cover = $this->validatedCover($request);
+        $priceBefore = (float) $event->ticket_price;
 
-        $event->update($data);
-        [$old, $new] = AuditLog::changesOf($event);
+        [$old, $new, $notified] = $lifecycle->update($event, $data, $request->boolean('notify_registrants'));
         $this->applyCover($event, $request, $cover);
+
+        $note = array_key_exists('ticket_price', $new) && $event->registrations()->exists()
+            ? '; existing registrations keep the $'.number_format($priceBefore, 2).' they paid'
+            : '';
         AuditLog::record(
             'event.updated',
-            'Updated event "'.$event->title.'"'.($new ? ': changed '.implode(', ', array_map(fn ($field) => str_replace('_', ' ', $field), array_keys($new))) : ' (no field changes)'),
+            'Updated event "'.$event->title.'"'.($new ? ': changed '.implode(', ', array_map(fn ($field) => str_replace('_', ' ', $field), array_keys($new))) : ' (no field changes)').$note,
             subject: $event,
             old: $old,
             new: $new,
         );
 
-        return redirect()->route('manage.events.show', $event)->with('success', 'Event updated.');
+        return redirect()->route('manage.events.show', $event)->with('success', $notified > 0
+            ? "Event updated. {$notified} ticket holders were told about the change."
+            : 'Event updated.');
     }
 
-    public function destroy(Event $event): RedirectResponse
+    public function destroy(Request $request, Event $event, EventLifecycle $lifecycle): RedirectResponse
     {
         Gate::authorize('manage-event', $event);
 
-        if ($event->confirmedRegistrations()->exists()) {
-            return back()->with('error', 'This event has confirmed registrations. Set its status to Cancelled instead of deleting it.');
+        if ($reason = $lifecycle->blocker('delete', $event, $request->user())) {
+            AuditLog::record('event.delete_refused', 'Refused to delete "'.$event->title.'": '.$reason, status: AuditLog::FAILED, subject: $event);
+
+            return back()->with('error', $reason);
         }
 
         $coverPath = $event->cover_path;
@@ -265,10 +307,11 @@ class EventController extends Controller
             'starts_at' => ['required', 'date'],
             'ends_at' => ['required', 'date', 'after:starts_at'],
             'registration_opens_at' => ['required', 'date', 'before:registration_closes_at'],
-            'registration_closes_at' => ['required', 'date', 'before_or_equal:ends_at'],
+            'registration_closes_at' => ['required', 'date', 'before_or_equal:starts_at'],
             'capacity' => ['required', 'integer', 'min:1', 'max:100000'],
             'ticket_price' => ['required', 'numeric', 'min:0', 'max:99999'],
-            'status' => ['required', Rule::in(array_keys(Event::STATUSES))],
+        ], [
+            'registration_closes_at.before_or_equal' => 'Registration must close no later than the start of the event.',
         ]);
 
         // Managers can only ever write to their own chapter, whatever the form says.
@@ -289,15 +332,6 @@ class EventController extends Controller
             }
             if ($event && $event->children()->exists()) {
                 throw ValidationException::withMessages(['parent_id' => 'This event already has sub-events, so it cannot become a sub-event itself.']);
-            }
-        }
-
-        if ($event) {
-            $confirmed = $event->confirmedRegistrations()->count();
-            if ($data['capacity'] < $confirmed) {
-                throw ValidationException::withMessages([
-                    'capacity' => "Capacity cannot go below the {$confirmed} confirmed registrations.",
-                ]);
             }
         }
 

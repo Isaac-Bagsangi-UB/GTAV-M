@@ -37,17 +37,28 @@
             </div>
         </div>
 
-        <div class="actions">
-            <button class="btn btn-primary" type="submit">{{ $chapter->exists ? 'Save changes' : 'Create chapter' }}</button>
-            <a class="btn btn-ghost" href="{{ route('admin.chapters.index') }}">Cancel</a>
+        <div class="form-footer">
+            <div class="form-footer-actions">
+                <button class="btn btn-primary" type="submit">@include('partials.icon', ['name' => 'check']){{ $chapter->exists ? 'Save changes' : 'Create chapter' }}</button>
+                <a class="btn btn-ghost" href="{{ route('admin.chapters.index') }}">Cancel</a>
+            </div>
         </div>
     </form>
 
     @if ($chapter->exists)
-        <form method="POST" action="{{ route('admin.chapters.destroy', $chapter) }}" data-confirm="Delete this chapter? This cannot be undone." data-confirm-action="Delete chapter">
-            @csrf
-            @method('DELETE')
-            <button class="btn btn-sm btn-danger" type="submit">@include('partials.icon', ['name' => 'trash'])Delete chapter</button>
-        </form>
+        <section class="card danger-zone" style="max-width:620px" aria-labelledby="chapter-danger">
+            <h2 class="lc-subhead" id="chapter-danger">Danger zone</h2>
+            <div class="lc-action">
+                <div class="lc-action-text">
+                    <strong>Delete chapter</strong>
+                    <p class="muted small">Only possible while no staff or events belong to it. This cannot be undone.</p>
+                </div>
+                <form method="POST" action="{{ route('admin.chapters.destroy', $chapter) }}" data-confirm="Delete this chapter? This cannot be undone." data-confirm-action="Delete chapter">
+                    @csrf
+                    @method('DELETE')
+                    <button class="btn btn-sm btn-danger" type="submit">@include('partials.icon', ['name' => 'trash'])Delete chapter</button>
+                </form>
+            </div>
+        </section>
     @endif
 @endsection

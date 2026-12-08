@@ -74,6 +74,13 @@ class AppServiceProvider extends ServiceProvider
 
         Gate::define('manage-event', fn (User $user, Event $event) => $user->hasRole(User::ROLE_MANAGER) && $user->chapter_id === $event->chapter_id);
 
+        // Lifecycle actions. Chapter managers may cancel their own events; unpublishing, archiving and permanent
+        // deletion are kept for administrators, who pass these checks through Gate::before above.
+        Gate::define('cancel-event', fn (User $user, Event $event) => Gate::forUser($user)->allows('manage-event', $event));
+        Gate::define('unpublish-event', fn (User $user, Event $event) => false);
+        Gate::define('archive-event', fn (User $user, Event $event) => false);
+        Gate::define('delete-event', fn (User $user, Event $event) => false);
+
         Gate::define('scan-event', fn (User $user, Event $event) => $user->hasRole(User::ROLE_GATE) && $user->chapter_id === $event->chapter_id);
 
         Gate::define('view-event-attendance', fn (User $user, Event $event) => $user->hasRole(User::ROLE_GATE, User::ROLE_MANAGER)

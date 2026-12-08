@@ -16,8 +16,13 @@ use Illuminate\Support\Str;
  */
 class RegistrationService
 {
+    public function __construct(private EventLifecycle $lifecycle) {}
+
     public function register(User $user, Event $event): Registration
     {
+        // Note the stage first (quietly), so a change caused by this registration is logged afterwards.
+        $this->lifecycle->syncPhase($event, log: false);
+
         $registration = DB::transaction(function () use ($user, $event) {
             // Lock the event row so two people cannot take the last seat at the same moment.
             $event = Event::whereKey($event->getKey())->lockForUpdate()->firstOrFail();
@@ -30,7 +35,7 @@ class RegistrationService
             $message = match ($event->registrationState()) {
                 'open' => null,
                 'not_open' => 'Registration opens on '.$event->registration_opens_at->format('M j, Y g:i A').'.',
-                'closed' => 'Registration closed on '.$event->registration_closes_at->format('M j, Y g:i A').'.',
+                'closed' => $event->closedReason(),
                 'full' => 'This event has reached its maximum capacity of '.number_format($event->capacity).'.',
                 'ended' => 'This event has already ended.',
                 default => 'This event is not open for registration.',
@@ -62,6 +67,9 @@ class RegistrationService
         });
 
         AuditLog::record('registration.created', $user->email.' registered for "'.$event->title.'" ('.$registration->reference_code.')', $user, subject: $registration);
+
+        // The last seat closes registration on its own; record that moment in the event's history.
+        $this->lifecycle->syncPhase($event->fresh());
 
         return $registration;
     }
