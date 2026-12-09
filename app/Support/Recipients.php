@@ -29,6 +29,18 @@ class Recipients
     }
 
     /**
+     * The people who run an event: its chapter's managers, or every administrator when the chapter has no manager.
+     *
+     * @return Collection<int, User>
+     */
+    public static function eventOrganisers(Event $event): Collection
+    {
+        $managers = self::chapterManagers($event->chapter_id);
+
+        return $managers->isNotEmpty() ? $managers : self::administrators();
+    }
+
+    /**
      * People who may verify an event's payments: its chapter's managers and every administrator.
      *
      * @return Collection<int, User>

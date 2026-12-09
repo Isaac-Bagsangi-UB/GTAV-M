@@ -5,7 +5,7 @@
 @section('body')
     <p class="lead">
         Registrations made between {{ $from->format('F j, Y') }} and {{ $to->format('F j, Y') }}, grouped by chapter and event.
-        Revenue counts registrations made in the period that are still confirmed.
+        Revenue is the money received for registrations made in the period, less refunds, at events that went ahead. A cancelled event counts as zero; its payments stay on record.
     </p>
 
     <table class="kpis">
@@ -13,7 +13,7 @@
             <td>
                 <div class="label">Revenue in period</div>
                 <div class="value">${{ number_format($totals['revenue'], 2) }}</div>
-                <div class="sub">from confirmed registrations</div>
+                <div class="sub">collected ${{ number_format($totals['collected'], 2) }} · refunded ${{ number_format($totals['refunded'], 2) }}</div>
             </td>
             <td>
                 <div class="label">Confirmed registrations</div>

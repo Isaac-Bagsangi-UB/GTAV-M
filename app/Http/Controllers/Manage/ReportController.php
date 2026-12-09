@@ -95,7 +95,8 @@ class ReportController extends Controller
                 'not_checked_in' => $registrations->count() - $checkedIn,
                 'cancelled' => $event->registrations()->where('status', Registration::CANCELLED)->count(),
                 'attendance_rate' => $registrations->count() > 0 ? round($checkedIn / $registrations->count() * 100, 1) : 0.0,
-                'revenue' => (float) $registrations->sum('amount_paid'),
+                // A cancelled event recognises no revenue; its payments and refunds stay on record.
+                'revenue' => $event->status === 'cancelled' ? 0.0 : round((float) $event->registrations()->collected()->sum(Registration::netCollectedSql()), 2),
                 'ended' => $event->ends_at->isPast(),
             ],
         ])->setPaper('a4')->download('event-attendance-'.$event->id.'-'.now()->format('Ymd-His').'.pdf');
@@ -117,6 +118,8 @@ class ReportController extends Controller
             ->where('registrations.status', $status)
             ->whereBetween('registrations.created_at', [$from, $to]);
 
+        $received = fn ($q) => $q->collected()->whereBetween('registrations.created_at', [$from, $to]);
+
         $events = Event::query()
             ->when($chapterId, fn ($q) => $q->where('chapter_id', $chapterId))
             ->with(['chapter', 'parent'])
@@ -124,10 +127,19 @@ class ReportController extends Controller
                 'registrations as period_confirmed' => $inPeriod(Registration::CONFIRMED),
                 'registrations as period_cancelled' => $inPeriod(Registration::CANCELLED),
             ])
-            ->withSum(['registrations as period_revenue' => $inPeriod(Registration::CONFIRMED)], 'amount_paid')
+            // Money received for registrations made in the period: collected, refunded, and kept (the revenue).
+            ->withSum(['registrations as period_collected' => $received], 'amount_paid')
+            ->withSum(['registrations as period_refunded' => $received], 'refunded_amount')
+            ->withSum(['registrations as period_revenue' => $received], Registration::netCollectedSql())
             ->orderBy('starts_at')
             ->get()
             ->filter(fn (Event $e) => $e->period_confirmed + $e->period_cancelled > 0)
+            // A cancelled event recognises no revenue; its payments and refunds stay on record.
+            ->each(function (Event $e): void {
+                if ($e->status === 'cancelled') {
+                    $e->period_revenue = 0;
+                }
+            })
             ->values();
 
         $scope = $chapterId ? (Chapter::find($chapterId)?->name ?? 'Chapter') : 'All chapters';
@@ -144,7 +156,9 @@ class ReportController extends Controller
                 'events' => $events->count(),
                 'confirmed' => (int) $events->sum('period_confirmed'),
                 'cancelled' => (int) $events->sum('period_cancelled'),
-                'revenue' => (float) $events->sum(fn (Event $e) => (float) $e->period_revenue),
+                'collected' => (float) $events->sum(fn (Event $e) => (float) $e->period_collected),
+                'refunded' => (float) $events->sum(fn (Event $e) => (float) $e->period_refunded),
+                'revenue' => round((float) $events->sum(fn (Event $e) => (float) $e->period_revenue), 2),
             ],
         ])->setPaper('a4')->download('registration-revenue-'.$data['from'].'-to-'.$data['to'].'.pdf');
     }

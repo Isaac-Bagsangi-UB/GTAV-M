@@ -7,6 +7,8 @@ use App\Models\Event;
 /** For the event's chapter managers and administrators: every seat is taken, so registration closed. */
 class EventCapacityReached extends SignalNotification
 {
+    protected string $category = 'milestones';
+
     public function __construct(public Event $event)
     {
         $this->afterCommit();
@@ -23,5 +25,10 @@ class EventCapacityReached extends SignalNotification
             'resource' => 'Event',
             'action' => ['url' => route('manage.events.show', $this->event), 'label' => 'Manage event'],
         ];
+    }
+
+    public function dedupeKey(): ?string
+    {
+        return 'event:'.$this->event->id.':full:'.$this->event->capacity;
     }
 }

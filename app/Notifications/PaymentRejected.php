@@ -8,6 +8,8 @@ use Illuminate\Notifications\Messages\MailMessage;
 /** The attendee's payment could not be accepted; the seat was released. */
 class PaymentRejected extends SignalNotification
 {
+    protected string $category = 'tickets';
+
     public function __construct(public Registration $registration)
     {
         $this->afterCommit();

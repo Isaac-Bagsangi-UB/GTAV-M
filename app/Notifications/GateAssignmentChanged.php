@@ -7,6 +7,8 @@ use App\Models\Event;
 /** Gate staff were assigned to, or removed from, an event's door. */
 class GateAssignmentChanged extends SignalNotification
 {
+    protected string $category = 'assignments';
+
     public function __construct(public Event $event, public bool $assigned)
     {
         $this->afterCommit();

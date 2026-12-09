@@ -6,6 +6,8 @@ use App\Models\Chapter;
 use App\Models\Event;
 use App\Models\Registration;
 use App\Models\User;
+use Illuminate\Database\QueryException;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -51,5 +53,22 @@ class DatabaseRelationshipsTest extends TestCase
 
         $this->assertSame(5, $chapter->registrations()->count());
         $this->assertTrue($chapter->registrations->every(fn (Registration $r) => $events->contains('id', $r->event_id)));
+    }
+
+    public function test_the_database_refuses_duplicate_assignments_and_links_to_missing_records(): void
+    {
+        $event = Event::factory()->create();
+        $speaker = User::factory()->speaker()->create();
+        $event->speakers()->attach($speaker);
+
+        try {
+            $event->speakers()->attach($speaker);
+            $this->fail('A speaker was assigned to the same event twice.');
+        } catch (UniqueConstraintViolationException) {
+            $this->assertSame(1, $event->speakers()->count());
+        }
+
+        $this->expectException(QueryException::class);
+        Registration::factory()->create(['event_id' => 999999]);
     }
 }

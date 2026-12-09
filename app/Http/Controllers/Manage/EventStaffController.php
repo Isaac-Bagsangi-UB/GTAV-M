@@ -35,7 +35,7 @@ class EventStaffController extends Controller
             'staff_id' => ['required', Rule::exists('users', 'id')->where(fn ($q) => $q
                 ->where('role', User::ROLE_GATE)
                 ->where('chapter_id', $event->chapter_id)
-                ->whereNull('deactivated_at'))],
+                ->where(fn ($q) => User::constrainToActive($q)))],
         ], [
             'staff_id.exists' => 'Choose an active gate staff member of this event\'s chapter.',
         ]);

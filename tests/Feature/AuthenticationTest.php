@@ -29,7 +29,7 @@ class AuthenticationTest extends TestCase
 
     public function test_a_corporate_attendee_can_register_and_is_signed_in(): void
     {
-        $this->post('/register', $this->signUp(User::ROLE_ATTENDEE))->assertRedirectToRoute('events.index');
+        $this->post('/register', $this->signUp(User::ROLE_ATTENDEE))->assertRedirectToRoute('verification.notice');
 
         $this->assertAuthenticated();
         $user = User::sole();
@@ -52,7 +52,7 @@ class AuthenticationTest extends TestCase
 
     public function test_a_guest_speaker_can_register_themselves(): void
     {
-        $this->post('/register', $this->signUp(User::ROLE_SPEAKER))->assertRedirectToRoute('speaker.sessions');
+        $this->post('/register', $this->signUp(User::ROLE_SPEAKER))->assertRedirectToRoute('verification.notice');
 
         $this->assertSame(User::ROLE_SPEAKER, User::sole()->role);
     }

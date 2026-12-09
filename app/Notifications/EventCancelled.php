@@ -8,6 +8,8 @@ use Illuminate\Notifications\Messages\MailMessage;
 /** Tells ticket holders, speakers and gate staff that an event will not take place, and why. Urgent. */
 class EventCancelled extends SignalNotification
 {
+    protected string $category = 'events';
+
     public function __construct(public Event $event)
     {
         $this->afterCommit();
@@ -42,5 +44,10 @@ class EventCancelled extends SignalNotification
             ->line('Reason: '.$this->event->cancellation_reason)
             ->line('Your registration and its history are kept. If you paid for a ticket, you can request a refund from your registrations.')
             ->action('See your registrations', route('registrations.index'));
+    }
+
+    public function dedupeKey(): ?string
+    {
+        return 'event:'.$this->event->id.':cancelled';
     }
 }

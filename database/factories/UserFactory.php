@@ -88,6 +88,22 @@ class UserFactory extends Factory
     }
 
     /**
+     * Indicate that an administrator has suspended the account, with a reason.
+     */
+    public function suspended(string $reason = 'Under review after a payment dispute'): static
+    {
+        return $this->state(fn (array $attributes) => ['suspended_at' => now(), 'status_reason' => $reason]);
+    }
+
+    /**
+     * An account from the old invitation flow whose owner never chose a password.
+     */
+    public function pendingVerification(): static
+    {
+        return $this->state(fn (array $attributes) => ['invited_at' => now()->subDay(), 'email_verified_at' => null]);
+    }
+
+    /**
      * Indicate that the model's email address should be unverified.
      */
     public function unverified(): static

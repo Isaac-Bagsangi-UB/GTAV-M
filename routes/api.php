@@ -23,30 +23,35 @@ Route::prefix('v1')->group(function () {
     Route::get('events/{event}', [EventController::class, 'show']);
 
     Route::middleware(['auth:sanctum', 'active'])->group(function () {
+        // Open before the email is confirmed, so an app can tell the person what is missing.
         Route::get('me', [AuthController::class, 'me']);
         Route::post('auth/logout', [AuthController::class, 'logout']);
 
-        // Corporate Attendees
-        Route::middleware('role:attendee')->group(function () {
-            Route::get('registrations', [RegistrationController::class, 'index']);
-            Route::post('events/{event}/registrations', [RegistrationController::class, 'store']);
-            Route::delete('registrations/{registration}', [RegistrationController::class, 'destroy']);
-        });
+        // Everything else needs a confirmed email address, checked before the role: an unconfirmed account gets
+        // 403 "Your email address is not verified.", the same rule as the website.
+        Route::middleware('verified')->group(function () {
+            // Corporate Attendees
+            Route::middleware('role:attendee')->group(function () {
+                Route::get('registrations', [RegistrationController::class, 'index']);
+                Route::post('events/{event}/registrations', [RegistrationController::class, 'store']);
+                Route::delete('registrations/{registration}', [RegistrationController::class, 'destroy']);
+            });
 
-        // Only gate staff may scan passes or manually search ticket holders.
-        Route::middleware('role:gate_staff')->group(function () {
-            Route::post('checkins/scan', [CheckInController::class, 'scan'])->middleware('throttle:gate');
-            Route::get('events/{event}/attendees', [CheckInController::class, 'attendees'])->middleware('throttle:gate');
-        });
+            // Only gate staff may scan passes or manually search ticket holders.
+            Route::middleware('role:gate_staff')->group(function () {
+                Route::post('checkins/scan', [CheckInController::class, 'scan'])->middleware('throttle:gate');
+                Route::get('events/{event}/attendees', [CheckInController::class, 'attendees'])->middleware('throttle:gate');
+            });
 
-        // Gate staff and chapter managers can view their chapter's live attendance; admins can view all.
-        Route::middleware('role:gate_staff,chapter_manager,admin')
-            ->get('events/{event}/attendance', [CheckInController::class, 'attendance']);
+            // Gate staff and chapter managers can view their chapter's live attendance; admins can view all.
+            Route::middleware('role:gate_staff,chapter_manager,admin')
+                ->get('events/{event}/attendance', [CheckInController::class, 'attendance']);
 
-        // Managers and administrators
-        Route::middleware('role:admin,chapter_manager')->group(function () {
-            Route::get('reports/chapters', [ReportController::class, 'chapters']);
-            Route::get('reports/chapters/{chapter}', [ReportController::class, 'chapter']);
+            // Managers and administrators
+            Route::middleware('role:admin,chapter_manager')->group(function () {
+                Route::get('reports/chapters', [ReportController::class, 'chapters']);
+                Route::get('reports/chapters/{chapter}', [ReportController::class, 'chapter']);
+            });
         });
     });
 });

@@ -105,4 +105,20 @@ class ApiEndpointsTest extends TestCase
             ->assertOk()
             ->assertJsonStructure(['data' => ['*' => ['id', 'name', 'tickets', 'revenue', 'fill_rate', 'attendance_rate']]]);
     }
+
+    public function test_forged_tokens_other_peoples_tickets_and_malformed_data_are_refused(): void
+    {
+        $this->withToken('1|not-a-real-token')->getJson('/api/v1/registrations')->assertUnauthorized();
+
+        $ticket = Registration::factory()->create();
+        $intruder = User::factory()->create();
+        $this->withToken($intruder->createToken('test')->plainTextToken)
+            ->deleteJson('/api/v1/registrations/'.$ticket->id)->assertForbidden();
+        $this->assertSame(Registration::CONFIRMED, $ticket->fresh()->status);
+
+        $paid = Event::factory()->create(['ticket_price' => 250]);
+        $this->postJson("/api/v1/events/{$paid->id}/registrations", ['payment_method' => 'carrier-pigeon'])
+            ->assertUnprocessable()->assertJsonValidationErrors(['payment_method', 'payment_reference']);
+        $this->assertSame(0, $paid->registrations()->count());
+    }
 }

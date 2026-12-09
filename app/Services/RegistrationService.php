@@ -7,9 +7,11 @@ use App\Exceptions\RegistrationException;
 use App\Models\AuditLog;
 use App\Models\Event;
 use App\Models\Registration;
+use App\Models\RegistrationCorrection;
 use App\Models\User;
 use App\Notifications\PaymentAwaitingVerification;
 use App\Notifications\PaymentSubmitted;
+use App\Notifications\RegistrationCancelled;
 use App\Notifications\RegistrationConfirmed;
 use App\Support\Realtime;
 use App\Support\Recipients;
@@ -79,10 +81,23 @@ class RegistrationService
 
             // A person who cancelled earlier gets the same record re-activated with a fresh QR code.
             if ($existing) {
+                // Money received on the earlier booking is about to be replaced: keep what was paid and refunded in
+                // the correction history so the financial trail survives.
+                if ($existing->isCollected()) {
+                    $existing->corrections()->create([
+                        'kind' => RegistrationCorrection::PAYMENT,
+                        'old' => array_map(fn ($value) => $value === null ? null : (string) $value, $existing->only([
+                            'amount_paid', 'refunded_amount', 'payment_status', 'payment_method', 'payment_reference', 'paid_at', 'refunded_at',
+                        ])),
+                        'new' => ['amount_paid' => number_format((float) $fields['amount_paid'], 2, '.', ''), 'payment_status' => $fields['payment_status']],
+                        'reason' => 'Registered again after cancelling: the earlier payment record was replaced by the new booking.',
+                        'corrected_by' => $user->id,
+                    ]);
+                }
                 $existing->forceFill($fields + [
                     'rejected_at' => null, 'rejected_by' => null, 'rejection_reason' => null, 'verified_by' => null,
                     'refund_status' => null, 'refund_reason' => null, 'refund_requested_at' => null, 'refund_amount' => null,
-                    'refunded_at' => null, 'refund_processed_by' => null, 'refund_note' => null,
+                    'refunded_amount' => 0, 'refunded_at' => null, 'refund_processed_by' => null, 'refund_note' => null,
                 ])->save();
 
                 return $existing;
@@ -109,6 +124,7 @@ class RegistrationService
         // The last seat closes registration on its own; record that moment in the event's history.
         $fresh = $event->fresh();
         $this->lifecycle->syncPhase($fresh);
+        $this->lifecycle->announceMilestones($fresh);
         Realtime::broadcast(new EventSeatsChanged($fresh));
 
         return $registration;
@@ -136,6 +152,8 @@ class RegistrationService
             old: ['status' => $from],
             new: ['status' => Registration::CANCELLED],
         );
+
+        $registration->user->notify(new RegistrationCancelled($registration));
 
         $event = $registration->event->fresh();
         $this->lifecycle->syncPhase($event);

@@ -41,7 +41,7 @@
                         <p>
                             Your ticket <span class="mono">{{ $registration->reference_code }}</span> is no longer valid.
                             @if ($registration->refund_status)
-                                {{ \App\Models\Registration::REFUND_STATUSES[$registration->refund_status] }}@if ($registration->refund_status === 'refunded') (${{ number_format((float) $registration->refund_amount, 2) }})@endif.
+                                {{ \App\Models\Registration::REFUND_STATUSES[$registration->refund_status] }}@if ($registration->refund_status === 'refunded') (${{ number_format((float) $registration->refunded_amount, 2) }}{{ $registration->payment_status === \App\Models\Registration::PAYMENT_PARTIALLY_REFUNDED ? ' of $'.number_format((float) $registration->amount_paid, 2) : '' }})@endif.
                             @elseif ($registration->canRequestRefund())
                                 You can ask for a refund of ${{ number_format((float) $registration->amount_paid, 2) }}.
                             @endif

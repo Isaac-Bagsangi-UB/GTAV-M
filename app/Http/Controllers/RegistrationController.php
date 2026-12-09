@@ -42,7 +42,7 @@ class RegistrationController extends Controller
         $search = mb_strtolower(trim((string) $request->query('q')));
 
         $registrations = $request->user()->registrations()
-            ->with(['event' => fn ($q) => $q->with('chapter')->withCount('materials')])
+            ->with(['event' => fn ($q) => $q->with('chapter')->withCount(['publishedMaterials as materials_count'])])
             ->get()
             ->filter(fn (Registration $r) => (! $type || $r->event->type === $type)
                 && ($search === '' || str_contains(mb_strtolower(implode(' ', [

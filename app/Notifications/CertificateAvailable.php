@@ -7,6 +7,8 @@ use App\Models\Registration;
 /** An attended event has ended, so its certificate can be downloaded. */
 class CertificateAvailable extends SignalNotification
 {
+    protected string $category = 'reminders';
+
     public function __construct(public Registration $registration)
     {
         $this->afterCommit();
@@ -20,5 +22,10 @@ class CertificateAvailable extends SignalNotification
             'body' => 'Thank you for attending '.$this->registration->event->title.'. Your certificate of attendance is ready.',
             'action' => ['url' => route('registrations.index', ['show' => 'past']), 'label' => 'Download certificate'],
         ];
+    }
+
+    public function dedupeKey(): ?string
+    {
+        return 'registration:'.$this->registration->id.':certificate';
     }
 }

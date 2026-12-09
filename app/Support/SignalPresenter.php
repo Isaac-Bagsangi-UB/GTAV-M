@@ -15,7 +15,7 @@ class SignalPresenter
     public const KINDS = ['success', 'pending', 'failure', 'critical', 'admin', 'security', 'announcement', 'registration', 'qr'];
 
     /**
-     * @return array{id: string, kind: string, title: string, body: ?string, reference: ?string, event: ?string, action: ?array{url: string, label: string}, urgent: bool, read: bool, created_at: string, ago: string, registration_id: ?int, state: ?string}
+     * @return array{id: string, kind: string, category: string, title: string, body: ?string, reference: ?string, event: ?string, action: ?array{url: string, label: string}, urgent: bool, read: bool, created_at: string, ago: string, registration_id: ?int, state: ?string}
      */
     public static function present(DatabaseNotification $notification): array
     {
@@ -25,6 +25,7 @@ class SignalPresenter
         return [
             'id' => $notification->id,
             'kind' => $kind,
+            'category' => array_key_exists($data['category'] ?? '', NotificationPreferences::CATEGORIES) ? $data['category'] : 'events',
             'title' => (string) ($data['title'] ?? Str::headline(class_basename($notification->type))),
             'body' => $data['body'] ?? $data['message'] ?? $data['reason'] ?? null,
             'reference' => $data['reference'] ?? null,

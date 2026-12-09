@@ -81,18 +81,13 @@ class EventBrowseTest extends TestCase
             ->assertSee('You have a pass');
     }
 
-    public function test_a_speaker_and_a_chapter_manager_see_their_own_events_marked(): void
+    public function test_a_chapter_manager_sees_their_own_events_marked_and_a_speaker_is_sent_to_their_portal(): void
     {
-        $talk = Event::factory()->create();
-        $speaker = User::factory()->speaker()->create();
-        $talk->speakers()->attach($speaker->id, ['topic' => 'Customs data']);
-
         $managed = Event::factory()->create();
         $manager = User::factory()->chapterManager($managed->chapter)->create();
 
-        $this->actingAs($speaker)->get(route('events.index'))
-            ->assertViewHas('connections', [$talk->id => 'speaking'])
-            ->assertSee('You are speaking');
+        // Guest speakers do not browse the catalog: they work from their assigned events.
+        $this->actingAs(User::factory()->speaker()->create())->get(route('events.index'))->assertRedirectToRoute('speaker.events');
 
         $this->actingAs($manager)->get(route('events.index'))
             ->assertViewHas('connections', [$managed->id => 'manage'])
@@ -110,13 +105,12 @@ class EventBrowseTest extends TestCase
             ->assertDontSee('Your chapter');
     }
 
-    public function test_every_role_except_gate_staff_has_the_browse_events_link_in_the_menu(): void
+    public function test_every_role_except_gate_staff_and_speakers_has_the_browse_events_link_in_the_menu(): void
     {
         $chapter = Event::factory()->create()->chapter;
         $users = [
             'guest' => null,
             'attendee' => User::factory()->create(),
-            'speaker' => User::factory()->speaker()->create(),
             'chapter manager' => User::factory()->chapterManager($chapter)->create(),
             'administrator' => User::factory()->admin()->create(),
         ];

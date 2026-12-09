@@ -8,7 +8,6 @@ use App\Models\Registration;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
-use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
@@ -82,24 +81,16 @@ class AdministrationTest extends TestCase
         $this->assertSame(User::ROLE_ADMIN, $admin->fresh()->role);
     }
 
-    public function test_administrators_can_create_and_search_users_by_first_and_last_name(): void
+    public function test_administrators_can_search_users_by_first_and_last_name(): void
     {
-        Notification::fake();
         $admin = User::factory()->admin()->create();
-
-        $this->actingAs($admin)->post(route('admin.users.store'), [
-            'first_name' => 'Elena',
-            'last_name' => 'Marquez',
-            'email' => 'elena@example.com',
-            'role' => User::ROLE_ATTENDEE,
-        ])->assertRedirectToRoute('admin.users.index');
-
-        $user = User::where('email', 'elena@example.com')->sole();
-        $this->assertSame('Elena Marquez', $user->name);
+        User::factory()->create(['first_name' => 'Elena', 'last_name' => 'Marquez']);
+        User::factory()->create(['first_name' => 'Tomas', 'last_name' => 'Reyes']);
 
         $this->actingAs($admin)->get(route('admin.users.index', ['q' => 'Elena Marquez']))
             ->assertOk()
-            ->assertSee('Elena Marquez');
+            ->assertSee('Elena Marquez')
+            ->assertDontSee('Tomas Reyes');
     }
 
     public function test_materials_are_stored_privately_and_executable_files_are_rejected(): void
@@ -116,7 +107,7 @@ class AdministrationTest extends TestCase
         $this->actingAs($manager)->post(route('materials.store', $event), [
             'title' => 'Script',
             'file' => UploadedFile::fake()->create('shell.php', 1, 'application/x-php'),
-        ])->assertSessionHasErrors('file');
+        ])->assertSessionHasErrorsIn('material', 'file');
 
         $material = $event->materials()->sole();
         Storage::disk('local')->assertExists($material->path);

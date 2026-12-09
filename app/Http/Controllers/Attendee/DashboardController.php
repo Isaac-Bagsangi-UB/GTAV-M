@@ -30,7 +30,7 @@ class DashboardController extends Controller
 
         $upcoming = $this->active($user)
             ->whereHas('event', fn (Builder $q) => $q->where('ends_at', '>', now()))
-            ->with(['event' => fn ($q) => $q->with('chapter')->withCount('materials')])
+            ->with(['event' => fn ($q) => $q->with('chapter')->withCount(['publishedMaterials as materials_count'])])
             ->get()
             ->sortBy(fn (Registration $r) => $r->event->starts_at)
             ->values();
@@ -79,7 +79,7 @@ class DashboardController extends Controller
     {
         return view('attendee.tickets', [
             'registrations' => $this->validTickets($request->user())
-                ->with(['event' => fn ($q) => $q->with('chapter')->withCount('materials')])
+                ->with(['event' => fn ($q) => $q->with('chapter')->withCount(['publishedMaterials as materials_count'])])
                 ->get()
                 ->sortBy(fn (Registration $r) => $r->event->starts_at)
                 ->values(),
@@ -91,7 +91,7 @@ class DashboardController extends Controller
     {
         return view('attendee.certificates', [
             'registrations' => $this->earnedCertificates($request->user())
-                ->with(['event' => fn ($q) => $q->with('chapter')->withCount('materials')])
+                ->with(['event' => fn ($q) => $q->with('chapter')->withCount(['publishedMaterials as materials_count'])])
                 ->get()
                 ->sortByDesc(fn (Registration $r) => $r->event->ends_at)
                 ->values(),
@@ -106,6 +106,7 @@ class DashboardController extends Controller
         return view('attendee.materials', [
             'groups' => Material::query()
                 ->whereIn('event_id', $eventIds)
+                ->where('status', Material::APPROVED)
                 ->with('event:id,title,starts_at,ends_at,venue,city,status')
                 ->latest()
                 ->get()

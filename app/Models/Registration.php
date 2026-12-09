@@ -3,10 +3,13 @@
 namespace App\Models;
 
 use Database\Factories\RegistrationFactory;
+use Illuminate\Contracts\Database\Query\Expression;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\DB;
 
 /**
  * One person's place at one event.
@@ -39,14 +42,24 @@ class Registration extends Model
 
     public const PAYMENT_REFUNDED = 'refunded';
 
+    /** Part of the payment was paid back; the rest was kept (a cancellation fee, for example). */
+    public const PAYMENT_PARTIALLY_REFUNDED = 'partially_refunded';
+
     /** @var array<string, string> */
     public const PAYMENT_STATUSES = [
         self::PAYMENT_NOT_REQUIRED => 'No payment needed',
         self::PAYMENT_PENDING => 'Awaiting verification',
         self::PAYMENT_VERIFIED => 'Paid',
         self::PAYMENT_FAILED => 'Payment not accepted',
+        self::PAYMENT_PARTIALLY_REFUNDED => 'Partly refunded',
         self::PAYMENT_REFUNDED => 'Refunded',
     ];
+
+    /**
+     * Payments whose money was received. Collected = amount_paid; net collected = amount_paid - refunded_amount.
+     * Pending and rejected payments were never received, so they count for nothing.
+     */
+    public const COLLECTED = [self::PAYMENT_VERIFIED, self::PAYMENT_PARTIALLY_REFUNDED, self::PAYMENT_REFUNDED];
 
     /** @var array<string, string> */
     public const PAYMENT_METHODS = [
@@ -86,6 +99,7 @@ class Registration extends Model
             'refunded_at' => 'datetime',
             'amount_paid' => 'decimal:2',
             'refund_amount' => 'decimal:2',
+            'refunded_amount' => 'decimal:2',
             'user_id' => 'integer',
             'event_id' => 'integer',
         ];
@@ -133,6 +147,41 @@ class Registration extends Model
     public function checkIns(): HasMany
     {
         return $this->hasMany(CheckIn::class);
+    }
+
+    /** The SQL for money kept per registration (paid less refunded), for sums in reports. */
+    public static function netCollectedSql(): Expression
+    {
+        return DB::raw('registrations.amount_paid - registrations.refunded_amount');
+    }
+
+    /**
+     * Registrations whose payment was received, optionally only at events that went ahead (not cancelled): what
+     * revenue is counted from.
+     *
+     * @param  Builder<Registration>  $query
+     */
+    public function scopeCollected(Builder $query, bool $recognisedOnly = false): Builder
+    {
+        return $query->whereIn('registrations.payment_status', self::COLLECTED)
+            ->when($recognisedOnly, fn (Builder $q) => $q->whereHas('event', fn (Builder $e) => $e->where('status', '!=', 'cancelled')));
+    }
+
+    /** Corrections to this registration's payment or attendance, newest first. */
+    public function corrections(): HasMany
+    {
+        return $this->hasMany(RegistrationCorrection::class)->latest('id');
+    }
+
+    public function isCollected(): bool
+    {
+        return in_array($this->payment_status, self::COLLECTED, true);
+    }
+
+    /** Money received and kept: what was paid, less what was refunded. Zero when nothing was received. */
+    public function netCollected(): float
+    {
+        return $this->isCollected() ? round((float) $this->amount_paid - (float) $this->refunded_amount, 2) : 0.0;
     }
 
     public function isConfirmed(): bool

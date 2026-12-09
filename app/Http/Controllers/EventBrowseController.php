@@ -39,6 +39,10 @@ class EventBrowseController extends Controller
         if ($request->user()?->hasRole(User::ROLE_GATE)) {
             return redirect()->route('gate.events');
         }
+        // Guest speakers work from their assignments; open calls for speakers are listed on their events page.
+        if ($request->user()?->hasRole(User::ROLE_SPEAKER)) {
+            return redirect()->route('speaker.events');
+        }
 
         $type = array_key_exists((string) $request->input('type'), Event::TYPES) ? $request->input('type') : null;
         $window = array_key_exists((string) $request->input('when'), self::WINDOWS) ? $request->input('when') : null;
@@ -147,6 +151,9 @@ class EventBrowseController extends Controller
         abort_unless(Gate::forUser($user)->allows('view-event', $event), 404);
         // Gate staff work from their assigned events only; any other event page is not theirs to browse.
         abort_if($user?->hasRole(User::ROLE_GATE) && ! $event->staff()->whereKey($user->id)->exists(), 404);
+        // A guest speaker opens the events they are linked to (invited, speaking or proposed) and events whose call for
+        // speakers is open, so they can apply; no other event page is theirs to browse.
+        abort_if($user?->hasRole(User::ROLE_SPEAKER) && ! $this->speakerMayOpen($user, $event), 404);
 
         $event->load([
             'chapter',
@@ -164,15 +171,33 @@ class EventBrowseController extends Controller
 
         $canAccessMaterials = $user && Gate::forUser($user)->allows('access-materials', $event);
 
+        // A guest speaker sees where they stand with this event: invited, on the programme, or their proposal.
+        $isSpeaker = $user?->hasRole(User::ROLE_SPEAKER) ?? false;
+
         return view('events.show', [
             'event' => $event,
+            'speakerStatus' => $isSpeaker ? $event->speakerInvitations()->whereKey($user->id)->first()?->pivot->status : null,
+            'proposal' => $isSpeaker ? $event->speakerProposals()->where('user_id', $user->id)->first() : null,
             'registration' => $user?->registrations()->where('event_id', $event->id)->first(),
             'canAccessMaterials' => $canAccessMaterials,
             'canSeeStaff' => $canSeeStaff,
-            'materials' => $canAccessMaterials ? $event->materials()->get() : collect(),
-            'materialCount' => $event->materials()->count(),
+            'materials' => $canAccessMaterials ? $event->publishedMaterials()->get() : collect(),
+            'materialCount' => $event->publishedMaterials()->count(),
             'structuredData' => $this->structuredData($event),
         ]);
+    }
+
+    private function speakerMayOpen(User $speaker, Event $event): bool
+    {
+        // The expo around a workshop they speak at, and the workshops inside an expo they speak at, count as theirs too.
+        $family = Event::query()
+            ->whereKey(array_filter([$event->id, $event->parent_id]))
+            ->orWhere('parent_id', $event->id)
+            ->pluck('id');
+
+        return $event->acceptsSpeakerProposals()
+            || $speaker->speakerInvitations()->whereIn('events.id', $family)->wherePivot('status', '!=', Event::SPEAKER_DECLINED)->exists()
+            || $event->speakerProposals()->where('user_id', $speaker->id)->exists();
     }
 
     /** Streams the event's venue photo from the private disk. Same visibility rule as the event page. */

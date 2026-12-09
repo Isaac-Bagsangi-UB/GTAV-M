@@ -8,13 +8,16 @@ use Illuminate\Notifications\Messages\MailMessage;
 /** Tells ticket holders that the date, time or venue of their event has changed. */
 class EventScheduleChanged extends SignalNotification
 {
+    protected string $category = 'events';
+
     /**
      * @param  array<string, array{from: string, to: string}>  $changes  readable before and after values, keyed by field label
      */
-    public function __construct(public Event $event, public array $changes)
+    public function __construct(public Event $event, public array $changes, public bool $forGateStaff = false)
     {
         $this->afterCommit();
-        $this->mail = true;
+        $this->mail = ! $forGateStaff;
+        $this->category = $forGateStaff ? 'assignments' : 'events';
     }
 
     public function signal(object $notifiable): array
@@ -23,11 +26,13 @@ class EventScheduleChanged extends SignalNotification
             'kind' => 'announcement',
             'title' => 'Event updated: '.$this->event->title,
             'body' => collect($this->changes)->map(fn ($change, $label) => $label.': '.$change['from'].' → '.$change['to'])->implode('. ')
-                .'. Your ticket stays valid.',
+                .($this->forGateStaff ? '. Plan your shift at the gate for the new details.' : '. Your ticket stays valid.'),
             'event' => $this->event->title,
             'event_id' => $this->event->id,
             'changes' => $this->changes,
-            'action' => ['url' => route('events.show', $this->event), 'label' => 'View the event'],
+            'action' => $this->forGateStaff
+                ? ['url' => route('gate.events'), 'label' => 'See my events']
+                : ['url' => route('events.show', $this->event), 'label' => 'View the event'],
         ];
     }
 

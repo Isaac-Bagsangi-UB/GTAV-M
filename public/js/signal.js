@@ -2,8 +2,11 @@
  *
  * Notifications are always stored on the server first. This script only shows them:
  *  - live, over the person's private WebSocket channel (Laravel Echo + Reverb) when the site runs one;
- *  - otherwise, or while the connection is down, by polling /notifications/feed. On reconnecting it catches up
- *    with the feed once, so nothing is missed, and every notification id is shown only once.
+ *  - otherwise, or while the connection is down, by polling /notifications/feed. When the socket first connects,
+ *    and again on every reconnect, it catches up with the feed once, so nothing stored in between is missed. The
+ *    feed cursor comes from the server's clock and overlaps a few seconds; every notification id is shown once.
+ * A new notification updates the bell's count, gives the bell a short nudge, and (when the person chose them) plays
+ * a soft chime and shows a desktop alert while the tab is in the background.
  * Routine updates are announced politely; only urgent ones (cancellations, security) use the assertive region.
  * Focus never moves. Motion follows prefers-reduced-motion (see app.css). */
 (function () {
@@ -47,7 +50,8 @@
         try { sessionStorage.setItem('gtavm.signal.seen', JSON.stringify(Object.keys(seen).slice(-200))); } catch (e) {}
     }
 
-    var lastSync = new Date().toISOString();
+    // The server's clock, not the browser's: a skewed computer clock must never hide notifications.
+    var lastSync = config.since || new Date().toISOString();
 
     function el(tag, className, text) {
         var node = document.createElement(tag);
@@ -178,15 +182,59 @@
         });
     }
 
+    /* ---- Arrival cues: the bell nudges; a chime and a desktop alert only when the person turned them on ---- */
+    var bellButton = bellLabel || (bellCount && bellCount.closest('button, a, summary'));
+    function nudgeBell() {
+        if (!bellButton) return;
+        bellButton.classList.remove('is-ringing');
+        void bellButton.offsetWidth;
+        bellButton.classList.add('is-ringing');
+        setTimeout(function () { bellButton.classList.remove('is-ringing'); }, 1200);
+    }
+
+    var audio = null;
+    function chime() {
+        if (!config.sound) return;
+        try {
+            var Ctx = window.AudioContext || window.webkitAudioContext;
+            if (!Ctx) return;
+            audio = audio || new Ctx();
+            var now = audio.currentTime;
+            [880, 1320].forEach(function (frequency, index) {
+                var osc = audio.createOscillator();
+                var gain = audio.createGain();
+                osc.type = 'sine';
+                osc.frequency.value = frequency;
+                gain.gain.setValueAtTime(0.0001, now + index * 0.12);
+                gain.gain.exponentialRampToValueAtTime(0.08, now + index * 0.12 + 0.02);
+                gain.gain.exponentialRampToValueAtTime(0.0001, now + index * 0.12 + 0.35);
+                osc.connect(gain).connect(audio.destination);
+                osc.start(now + index * 0.12);
+                osc.stop(now + index * 0.12 + 0.4);
+            });
+        } catch (e) {}
+    }
+
+    function desktopAlert(item) {
+        if (!config.desktop || !document.hidden || !('Notification' in window) || window.Notification.permission !== 'granted') return;
+        try {
+            var alert = new window.Notification(item.title, { body: item.body, tag: item.id });
+            alert.onclick = function () { window.focus(); if (item.action) window.location.href = item.action.url; alert.close(); };
+        } catch (e) {}
+    }
+
     /* ---- One incoming notification, live or from the feed ---- */
     function receive(raw, options) {
         var item = normalize(raw);
         if (!item.id || seen[item.id]) return false;
         remember(item.id);
         addToBell(item);
+        nudgeBell();
         if (!options || !options.quiet) {
             toast(item);
             announce(item.title + (item.body ? '. ' + item.body : ''), item.urgent);
+            chime();
+            desktopAlert(item);
         }
         document.dispatchEvent(new CustomEvent('gtavm:signal', { detail: item }));
         if (item.registrationId) refreshPending(item.registrationId);
@@ -200,7 +248,15 @@
         syncing = true;
         var url = config.feed + '?after=' + encodeURIComponent(lastSync);
         fetch(url, { headers: { Accept: 'application/json' }, credentials: 'same-origin' })
-            .then(function (response) { return response.ok ? response.json() : null; })
+            .then(function (response) {
+                // The session ended (logged out elsewhere, expired): stop asking and let the page re-check it.
+                if (response.status === 401 || response.status === 419) {
+                    stopPolling();
+                    if (window.gtavmSessionEnded) window.gtavmSessionEnded();
+                    return null;
+                }
+                return response.ok ? response.json() : null;
+            })
             .then(function (data) {
                 if (!data) return;
                 lastSync = data.now || lastSync;
@@ -320,7 +376,8 @@
         connection.bind('state_change', function (states) {
             if (states.current === 'connected') {
                 stopPolling();
-                if (wasConnected) sync(); // came back: catch up on what was missed meanwhile
+                // Catch up with anything stored between the page loading (or the connection dropping) and now.
+                sync();
                 wasConnected = true;
                 document.documentElement.classList.remove('signal-offline');
             } else if (states.current === 'unavailable' || states.current === 'failed' || states.current === 'disconnected') {
@@ -331,6 +388,16 @@
         // If the socket never connects within a few seconds, fall back to polling meanwhile.
         setTimeout(function () { if (connection.state !== 'connected') startPolling(); }, 5000);
     }
+
+    /* ---- Small helpers for the notification page and settings ---- */
+    document.addEventListener('change', function (event) {
+        var target = event.target;
+        if (target.matches && target.matches('[data-auto-submit]') && target.form) target.form.submit();
+        // Turning desktop alerts on asks the browser for permission at that moment, never on its own.
+        if (target.matches && target.matches('[data-pref-desktop]') && target.checked && 'Notification' in window && window.Notification.permission === 'default') {
+            window.Notification.requestPermission();
+        }
+    });
 
     if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', connect);

@@ -3,12 +3,17 @@
 namespace App\Services;
 
 use App\Events\TicketScanned;
+use App\Exceptions\RegistrationException;
 use App\Models\AuditLog;
 use App\Models\CheckIn;
 use App\Models\Event;
 use App\Models\Registration;
+use App\Models\RegistrationCorrection;
 use App\Models\User;
+use App\Notifications\CertificateAvailable;
+use App\Notifications\RegistrationRecordCorrected;
 use App\Support\Realtime;
+use Carbon\CarbonInterface;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -312,5 +317,71 @@ class CheckInService
             'scans' => $count,
             'repeat_note' => $count > 1 ? 'Scanned '.$count.' times · last '.$latest->created_at->format('g:i A') : null,
         ];
+    }
+
+    /**
+     * Why an organiser cannot correct this registration's attendance, or null when they can. Attendance can be
+     * corrected once the event has started, while it is neither cancelled nor archived.
+     */
+    public function attendanceCorrectionBlocker(Registration $registration): ?string
+    {
+        $event = $registration->event;
+
+        return match (true) {
+            $event->status === 'cancelled' => 'This event was cancelled, so nobody attended it.',
+            $event->isReadOnly() => $event->readOnlyReason(),
+            $event->starts_at->isFuture() => 'Attendance can be corrected once the event has started.',
+            $registration->checked_in_at === null && ! $registration->isConfirmed() => 'Only a valid ticket can be marked as attended.',
+            default => null,
+        };
+    }
+
+    /**
+     * Corrects attendance by hand: records a missed scan ($attendedAt given) or removes an admission recorded by
+     * mistake ($attendedAt null), with a reason. The gate scans in check_ins are never touched, and the value before
+     * the change is kept in the registration's correction history and the audit log.
+     */
+    public function correctAttendance(Registration $registration, User $actor, ?CarbonInterface $attendedAt, string $reason): RegistrationCorrection
+    {
+        [$registration, $correction] = DB::transaction(function () use ($registration, $actor, $attendedAt, $reason) {
+            $locked = Registration::query()->with('event')->lockForUpdate()->findOrFail($registration->id);
+
+            if ($blocker = $this->attendanceCorrectionBlocker($locked)) {
+                throw new RegistrationException($blocker);
+            }
+            if ($attendedAt !== null && $locked->checked_in_at !== null) {
+                throw new RegistrationException('This ticket is already recorded as attended at '.$locked->checked_in_at->format('g:i A, M j').'. Nothing was changed.');
+            }
+            if ($attendedAt === null && $locked->checked_in_at === null) {
+                throw new RegistrationException('This ticket is not recorded as attended. Nothing was changed.');
+            }
+            if ($attendedAt !== null && ($attendedAt->lt($locked->event->starts_at) || $attendedAt->gt($locked->event->ends_at->min(now())))) {
+                throw new RegistrationException('The arrival time must fall between the start of the event and '.($locked->event->ends_at->isPast() ? 'its end' : 'now').'.');
+            }
+
+            $old = ['checked_in_at' => $locked->checked_in_at?->toDateTimeString()];
+            $locked->forceFill(['checked_in_at' => $attendedAt])->save();
+
+            $correction = $locked->corrections()->create([
+                'kind' => RegistrationCorrection::ATTENDANCE,
+                'old' => $old,
+                'new' => ['checked_in_at' => $attendedAt?->toDateTimeString()],
+                'reason' => $reason,
+                'corrected_by' => $actor->id,
+            ]);
+
+            return [$locked, $correction];
+        });
+
+        AuditLog::record('attendance.corrected', ($attendedAt ? 'Recorded '.$registration->reference_code.' as attended' : 'Removed the admission of '.$registration->reference_code)
+            .' at "'.$registration->event->title.'". Reason: '.$reason, $actor, subject: $registration, old: $correction->old, new: $correction->new + ['reason' => $reason]);
+
+        $registration->loadMissing('user');
+        $registration->user->notify(new RegistrationRecordCorrected($registration, $correction));
+        if ($attendedAt && $registration->event->phase() === 'completed') {
+            $registration->user->notify(new CertificateAvailable($registration));
+        }
+
+        return $correction;
     }
 }

@@ -7,14 +7,17 @@ use App\Models\AuditLog;
 use App\Models\Chapter;
 use App\Models\Event;
 use App\Models\User;
+use App\Notifications\ChapterDetailsChanged;
 use App\Services\ChapterGovernance;
 use App\Services\ChapterReportService;
+use App\Support\Recipients;
 use Closure;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
@@ -77,7 +80,7 @@ class ChapterController extends Controller
     {
         $data = $this->validated($request);
         $managerId = $request->validate([
-            'manager_id' => ['nullable', 'integer', Rule::exists('users', 'id')->where('role', User::ROLE_MANAGER)->whereNull('deactivated_at')],
+            'manager_id' => ['nullable', 'integer', Rule::exists('users', 'id')->where('role', User::ROLE_MANAGER)->where(fn ($q) => User::constrainToActive($q))],
         ], ['manager_id.exists' => 'Choose an active account with the Chapter Manager role.'])['manager_id'] ?? null;
 
         $chapter = DB::transaction(function () use ($data, $managerId, $request) {
@@ -90,6 +93,7 @@ class ChapterController extends Controller
 
             return $chapter;
         });
+        Notification::send(Recipients::administrators()->reject(fn (User $admin) => $admin->is($request->user())), new ChapterDetailsChanged($chapter, created: true));
 
         return redirect()->route('admin.chapters.show', $chapter)->with('success', 'Chapter created.');
     }
@@ -124,6 +128,7 @@ class ChapterController extends Controller
         }
 
         AuditLog::record('chapter.updated', 'Updated chapter '.$chapter->name.' ('.$chapter->code.'): changed '.implode(', ', array_keys($new)), subject: $chapter, old: $old, new: $new);
+        Notification::send(Recipients::chapterManagers($chapter->id), new ChapterDetailsChanged($chapter, created: false, fields: array_keys($new)));
 
         return redirect()->route('admin.chapters.show', $chapter)->with('success', isset($new['code'])
             ? 'Chapter updated. Its events, accounts and reports now show the code '.$chapter->code.'.'
@@ -183,7 +188,7 @@ class ChapterController extends Controller
     {
         return User::query()->with('chapter')
             ->where('role', User::ROLE_MANAGER)
-            ->whereNull('deactivated_at')
+            ->active()
             ->when($chapter, fn ($q) => $q->where(fn ($q) => $q->whereNull('chapter_id')->orWhere('chapter_id', '!=', $chapter->id)))
             ->orderBy('first_name')
             ->get();

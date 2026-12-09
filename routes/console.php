@@ -14,3 +14,6 @@ Schedule::command('model:prune', ['--model' => [AuditLog::class]])->daily();
 
 // Event lifecycle: record registration opening and closing, events starting and ending, as their dates pass.
 Schedule::command('events:sync-phases')->everyMinute()->withoutOverlapping();
+
+// Guest speakers: one reminder when their materials deadline is under two days away and nothing is uploaded yet.
+Schedule::command('speakers:remind-materials')->hourly()->withoutOverlapping();

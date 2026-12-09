@@ -4,6 +4,9 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
+    {{-- Which account this page was built for (empty for a visitor): app.js re-checks it when Back or Forward restores
+         the page from memory, so a guest page is never shown to someone who has since signed in, and the reverse. --}}
+    <meta name="session-user" content="{{ auth()->id() }}" data-status-url="{{ route('session.status') }}">
     @php
         $pageTitle = trim($__env->yieldContent('title', 'Events')) . ' · GTAV-M';
         $pageDescription = trim($__env->yieldContent('description', 'GTAV-M, the Global Trade Association Events Manager: register for regional expos, technical summits and training workshops, download your QR entry pass and your certificates.'));
@@ -35,8 +38,8 @@
     {{-- Fonts are self-hosted: no third-party request, and the two main faces start loading at once. --}}
     <link rel="preload" href="{{ asset('fonts/inter-latin.woff') }}" as="font" type="font/woff" crossorigin>
     <link rel="preload" href="{{ asset('fonts/cormorant-garamond-latin.woff') }}" as="font" type="font/woff" crossorigin>
-    <link rel="stylesheet" href="{{ asset('css/app.css') }}?v=89">
-    <script src="{{ asset('js/app.js') }}?v=24" defer></script>
+    <link rel="stylesheet" href="{{ asset('css/app.css') }}?v=109">
+    <script src="{{ asset('js/app.js') }}?v=32" defer></script>
     @auth
         {{-- Live notifications ("Signal"). Echo and pusher-js are only loaded when the site runs a Reverb server;
              without it, signal.js keeps the bell current by polling the notification feed. --}}
@@ -44,7 +47,7 @@
             <script src="{{ asset('js/vendor/pusher.min.js') }}?v=8.6.0" defer></script>
             <script src="{{ asset('js/vendor/echo.min.js') }}?v=2.6.3" defer></script>
         @endif
-        <script src="{{ asset('js/signal.js') }}?v=3" defer></script>
+        <script src="{{ asset('js/signal.js') }}?v=5" defer></script>
     @endauth
     @auth
         {{-- Applies the folded sidebar before the first paint, so it does not open and then snap shut. --}}
@@ -91,7 +94,11 @@
             $mine[] = ['Assigned events', 'gate.events', 'gate.events', 'calendar'];
         }
         if ($me && $me->hasRole('speaker')) {
-            $mine[] = ['Assigned events', 'speaker.sessions', 'speaker.*', 'mic'];
+            $mine[] = ['Dashboard', 'speaker.dashboard', 'speaker.dashboard', 'grid'];
+            $mine[] = ['My assigned events', 'speaker.events', 'speaker.events', 'calendar'];
+            $mine[] = ['My sessions', 'speaker.sessions', 'speaker.sessions*', 'mic'];
+            $mine[] = ['Workshop materials', 'speaker.materials', 'speaker.materials', 'file'];
+            $mine[] = ['My certificates', 'speaker.certificates', 'speaker.certificates', 'star'];
         }
         if ($me && $me->hasRole('attendee')) {
             $mine[] = ['Dashboard', 'attendee.dashboard', 'attendee.dashboard', 'grid'];
@@ -107,13 +114,19 @@
             $groups = ['Gate operations' => $mine];
             $mine = [];
         }
-        // Every visitor can browse the public event feed; it marks each user's own events. Gate staff work from their
-        // assigned events only, so they get no catalog.
-        if (! $me || ! $me->hasRole('gate_staff')) {
+        if ($me && $me->hasRole('speaker')) {
+            $groups = ['Speaker portal' => $mine];
+        }
+        // Every visitor can browse the public event feed; it marks each user's own events. Gate staff and guest speakers
+        // work from their assigned events only, so they get no catalog.
+        if (! $me || ! $me->hasRole('gate_staff', 'speaker')) {
             $groups['Discover'] = [['Browse events', 'events.index', 'events.*', 'compass']];
         }
         if ($me && $me->hasRole('attendee')) {
             $groups['Account'] = [['My profile', 'profile.edit', 'profile.*', 'user'], ['Notifications', 'notifications.index', 'notifications.*', 'bell']];
+        }
+        if ($me && $me->hasRole('speaker')) {
+            $groups['Account'] = [['Notifications', 'notifications.index', 'notifications.*', 'bell'], ['My profile', 'profile.edit', 'profile.*', 'user']];
         }
         if (! $me) {
             $groups['Discover'][] = ['Contact', 'contact', 'contact', 'mail'];
@@ -238,7 +251,7 @@
                             </div>
                         </div>
                         <a @class(['nav-profile-item', 'active' => request()->routeIs('profile.*')]) href="{{ route('profile.edit') }}">@include('partials.icon', ['name' => 'user'])My profile</a>
-                        <form method="POST" action="{{ route('logout') }}" data-no-loading>
+                        <form method="POST" action="{{ route('logout') }}" data-no-loading data-logout>
                             @csrf
                             <button class="nav-profile-item" type="submit">@include('partials.icon', ['name' => 'logout'])Log out</button>
                         </form>
@@ -273,7 +286,7 @@
                      width="150" height="68" alt="GTAV-M home" loading="lazy">
             </a>
             <nav class="footer-links" aria-label="Footer">
-                @unless ($me?->hasRole('gate_staff'))
+                @unless ($me?->hasRole('gate_staff', 'speaker'))
                     <a href="{{ route('events.index') }}">Browse events</a>
                 @endunless
                 <a href="{{ route('contact') }}">Contact</a>
@@ -306,6 +319,9 @@
             $signalConfig = [
                 'user' => $me->id,
                 'feed' => route('notifications.feed'),
+                'since' => now()->toIso8601String(),
+                'sound' => \App\Support\NotificationPreferences::for($me)['sound'],
+                'desktop' => \App\Support\NotificationPreferences::for($me)['desktop'],
                 'readUrl' => route('notifications.read', ['notification' => '__ID__']),
                 'echo' => $reverbOn ? [
                     'key' => config('broadcasting.connections.reverb.key'),

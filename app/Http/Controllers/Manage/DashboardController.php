@@ -76,10 +76,34 @@ class DashboardController extends Controller
     private function registrations(?int $chapterId, CarbonImmutable|\DateTimeInterface $since): Collection
     {
         return Registration::query()
-            ->where('status', Registration::CONFIRMED)
+            // Tickets (confirmed) for the counts, plus every received payment for the money, refunded or not.
+            ->where(fn (Builder $q) => $q->where('status', Registration::CONFIRMED)->orWhereIn('payment_status', Registration::COLLECTED))
             ->where(fn (Builder $q) => $q->where('created_at', '>=', $since)->orWhere('checked_in_at', '>=', $since))
             ->when($chapterId, fn (Builder $q) => $q->whereHas('event', fn (Builder $e) => $e->where('chapter_id', $chapterId)))
-            ->get(['id', 'event_id', 'amount_paid', 'created_at', 'checked_in_at']);
+            ->withExists(['event as event_cancelled' => fn (Builder $e) => $e->where('status', 'cancelled')])
+            ->get(['id', 'event_id', 'status', 'payment_status', 'amount_paid', 'refunded_amount', 'created_at', 'checked_in_at']);
+    }
+
+    /**
+     * Ticket revenue of these registrations: money received and kept (paid less refunded). A cancelled event
+     * recognises no revenue; its payments stay on record.
+     *
+     * @param  Collection<int, Registration>  $registrations
+     */
+    private function revenue(Collection $registrations): float
+    {
+        return round((float) $registrations->reject(fn (Registration $r) => (bool) $r->event_cancelled)->sum(fn (Registration $r) => $r->netCollected()), 2);
+    }
+
+    /**
+     * Only the valid tickets among these registrations, for counting.
+     *
+     * @param  Collection<int, Registration>  $registrations
+     * @return Collection<int, Registration>
+     */
+    private function tickets(Collection $registrations): Collection
+    {
+        return $registrations->where('status', Registration::CONFIRMED);
     }
 
     /**
@@ -99,9 +123,9 @@ class DashboardController extends Controller
             $series[] = [
                 'key' => $key,
                 'label' => $month->format('M'),
-                'registrations' => $created->count(),
-                'attendance' => $registrations->filter(fn (Registration $r) => $r->checked_in_at?->format('Y-m') === $key)->count(),
-                'revenue' => (float) $created->sum('amount_paid'),
+                'registrations' => $this->tickets($created)->count(),
+                'attendance' => $this->tickets($registrations)->filter(fn (Registration $r) => $r->checked_in_at?->format('Y-m') === $key)->count(),
+                'revenue' => $this->revenue($created),
                 'events' => $events->filter(fn (Event $e) => $e->starts_at->format('Y-m') === $key)->count(),
             ];
         }
@@ -125,7 +149,7 @@ class DashboardController extends Controller
         $inWindow = fn (?\DateTimeInterface $at, $from, $to) => $at !== null && $at >= $from && $at < $to;
 
         $created = fn ($from, $to) => $registrations->filter(fn (Registration $r) => $inWindow($r->created_at, $from, $to));
-        $checkedIn = fn ($from, $to) => $registrations->filter(fn (Registration $r) => $inWindow($r->checked_in_at, $from, $to))->count();
+        $checkedIn = fn ($from, $to) => $this->tickets($registrations)->filter(fn (Registration $r) => $inWindow($r->checked_in_at, $from, $to))->count();
         $nextMonth = $events->filter(fn (Event $e) => $e->status === 'published' && $e->starts_at->between(now(), now()->addDays(30)))->count();
 
         return [
@@ -136,14 +160,14 @@ class DashboardController extends Controller
             ],
             [
                 'label' => 'Registrations', 'icon' => 'users', 'value' => number_format($totals['tickets']),
-                'change' => $this->change($created($recent, now())->count(), $created($before, $recent)->count()),
-                'note' => number_format($created($recent, now())->count()).' in the last 30 days',
+                'change' => $this->change($this->tickets($created($recent, now()))->count(), $this->tickets($created($before, $recent))->count()),
+                'note' => number_format($this->tickets($created($recent, now()))->count()).' in the last 30 days',
                 'points' => array_column($series, 'registrations'),
             ],
             [
                 'label' => 'Ticket revenue', 'icon' => 'coins', 'value' => '$'.number_format($totals['revenue'], 0),
-                'change' => $this->change((float) $created($recent, now())->sum('amount_paid'), (float) $created($before, $recent)->sum('amount_paid')),
-                'note' => '$'.number_format((float) $created($recent, now())->sum('amount_paid'), 0).' in the last 30 days',
+                'change' => $this->change($this->revenue($created($recent, now())), $this->revenue($created($before, $recent))),
+                'note' => '$'.number_format($this->revenue($created($recent, now())), 0).' in the last 30 days',
                 'points' => array_column($series, 'revenue'),
             ],
             [

@@ -6,6 +6,8 @@ use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
 use App\Models\Chapter;
 use App\Models\Event;
+use App\Models\RegistrationCorrection;
+use App\Models\SpeakerProposal;
 use App\Models\User;
 use App\Services\ChapterReportService;
 use App\Services\EventLifecycle;
@@ -74,7 +76,7 @@ class EventController extends Controller
     {
         Gate::authorize('manage-event', $event);
 
-        $event = $reports->eventsQuery()->with(['speakers', 'staff', 'canceller'])->findOrFail($event->id);
+        $event = $reports->eventsQuery()->with(['speakerInvitations', 'staff', 'canceller'])->findOrFail($event->id);
         $lifecycle->syncPhase($event);
 
         return view('manage.events.show', [
@@ -90,12 +92,18 @@ class EventController extends Controller
                 ->get(),
             'children' => $reports->eventsQuery()->where('parent_id', $event->id)->orderBy('starts_at')->get(),
             // ?attendance=1 narrows the list to the attendance record: who checked in, and when.
-            'registrations' => $event->registrations()->with('user')
+            'registrations' => tap($event->registrations()->with(['user', 'corrections' => fn ($q) => $q->where('kind', RegistrationCorrection::ATTENDANCE)->with('corrector')])
                 ->when($request->boolean('attendance'), fn ($q) => $q->whereNotNull('checked_in_at')->orderBy('checked_in_at'))
                 ->latest()
                 ->paginate(20)
-                ->withQueryString(),
+                ->withQueryString(), fn ($page) => $page->getCollection()->each->setRelation('event', $event)),
             'materials' => $event->materials()->with('uploader')->get(),
+            // Proposals under review first, then the decided ones, newest first; withdrawn ones are left out.
+            'proposals' => $event->speakerProposals()->with(['speaker', 'decider'])
+                ->where('status', '!=', SpeakerProposal::WITHDRAWN)
+                ->orderByRaw('CASE WHEN status = ? THEN 0 ELSE 1 END', [SpeakerProposal::PENDING])
+                ->latest('updated_at')
+                ->get(),
             // Gate staff who could be assigned: active, in the event's chapter, not assigned yet.
             'staffOptions' => User::active()->where('role', User::ROLE_GATE)
                 ->where('chapter_id', $event->chapter_id)
@@ -103,8 +111,9 @@ class EventController extends Controller
                 ->orderBy('first_name')
                 ->orderBy('last_name')
                 ->get(),
+            // Speakers who could be invited: anyone not already invited or on the programme (a declined speaker may be asked again).
             'speakerOptions' => User::active()->where('role', User::ROLE_SPEAKER)
-                ->whereNotIn('id', $event->speakers->pluck('id'))
+                ->whereNotIn('id', $event->speakerInvitations->where('pivot.status', '!=', Event::SPEAKER_DECLINED)->pluck('id'))
                 ->orderBy('first_name')
                 ->orderBy('last_name')
                 ->get(),

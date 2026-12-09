@@ -111,4 +111,14 @@ class EventRegistrationTest extends TestCase
         $this->actingAs($attended->user)->get(route('registrations.certificate', $attended))->assertOk();
         $this->actingAs($absent->user)->get(route('registrations.certificate', $absent))->assertForbidden();
     }
+
+    public function test_certificates_stay_available_after_the_event_is_archived(): void
+    {
+        $event = Event::factory()->ended()->create();
+        $ticket = Registration::factory()->for($event)->checkedIn()->create();
+        $event->forceFill(['status' => 'archived', 'archived_at' => now()])->save();
+
+        $this->actingAs($ticket->user)->get(route('registrations.certificate', $ticket))
+            ->assertOk()->assertHeader('content-type', 'application/pdf');
+    }
 }

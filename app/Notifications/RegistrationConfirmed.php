@@ -8,6 +8,8 @@ use Illuminate\Notifications\Messages\MailMessage;
 /** The attendee's ticket is ready: a free registration, or a paid one whose payment was just verified. */
 class RegistrationConfirmed extends SignalNotification
 {
+    protected string $category = 'tickets';
+
     public function __construct(public Registration $registration, public bool $paymentVerified = false)
     {
         $this->afterCommit();

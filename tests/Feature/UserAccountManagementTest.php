@@ -24,7 +24,7 @@ class UserAccountManagementTest extends TestCase
         $attendee = User::factory()->create();
         $attendee->createToken('phone');
 
-        $this->actingAs($admin)->patch(route('admin.users.deactivate', $attendee))
+        $this->actingAs($admin)->patch(route('admin.users.deactivate', $attendee), ['reason' => 'Left the company in June'])
             ->assertSessionHas('success');
 
         $attendee->refresh();
@@ -54,7 +54,7 @@ class UserAccountManagementTest extends TestCase
 
         $this->postJson('/api/v1/auth/token', ['email' => $attendee->email, 'password' => 'password'])
             ->assertForbidden()
-            ->assertJson(['message' => 'This account has been deactivated.']);
+            ->assertJson(['message' => self::DEACTIVATED_MESSAGE]);
 
         $token = $attendee->createToken('old')->plainTextToken;
         $this->withToken($token)->getJson('/api/v1/me')->assertForbidden();
@@ -77,8 +77,8 @@ class UserAccountManagementTest extends TestCase
     {
         $admin = User::factory()->admin()->create();
 
-        $this->actingAs($admin)->patch(route('admin.users.deactivate', $admin))
-            ->assertSessionHas('error', 'You cannot deactivate your own account.');
+        $this->actingAs($admin)->patch(route('admin.users.deactivate', $admin), ['reason' => 'Testing myself'])
+            ->assertSessionHasErrors(['reason' => 'You cannot deactivate your own account.']);
 
         $this->assertTrue($admin->fresh()->isActive());
     }
@@ -89,7 +89,8 @@ class UserAccountManagementTest extends TestCase
         $manager = User::factory()->chapterManager($chapter)->create();
         $attendee = User::factory()->create();
 
-        $this->actingAs($manager)->patch(route('admin.users.deactivate', $attendee))->assertForbidden();
+        $this->actingAs($manager)->patch(route('admin.users.deactivate', $attendee), ['reason' => 'Trying anyway'])->assertForbidden();
+        $this->actingAs($manager)->patch(route('admin.users.suspend', $attendee), ['reason' => 'Trying anyway'])->assertForbidden();
 
         $this->assertTrue($attendee->fresh()->isActive());
     }
@@ -117,7 +118,8 @@ class UserAccountManagementTest extends TestCase
             'password' => 'NewPass12345',
             'role' => User::ROLE_GATE,
             'chapter_id' => $chapter->id,
-        ])->assertRedirectToRoute('admin.users.index');
+            'reason' => 'Joins the gate team for the expo',
+        ])->assertRedirectToRoute('admin.users.show', $user);
 
         $user->refresh();
         $this->assertSame(User::ROLE_GATE, $user->role);
@@ -136,29 +138,15 @@ class UserAccountManagementTest extends TestCase
         $this->actingAs($admin)->get(route('admin.users.edit', $user))
             ->assertOk()
             ->assertSee('aidan@example.com')
-            ->assertSee('Only Aidan can change these, from their profile.')
             ->assertDontSee('name="email"', false)
             ->assertDontSee('name="password"', false)
             ->assertSee('name="role"', false)
+            ->assertSee('name="reason"', false);
+
+        $this->actingAs($admin)->get(route('admin.users.show', $user))
+            ->assertOk()
+            ->assertSee('Personal details are managed by Aidan')
             ->assertSee('Send reset link');
-    }
-
-    public function test_new_accounts_set_their_own_password_from_an_emailed_link(): void
-    {
-        Notification::fake();
-        $admin = User::factory()->admin()->create();
-
-        $this->actingAs($admin)->post(route('admin.users.store'), [
-            'first_name' => 'Elena',
-            'last_name' => 'Marquez',
-            'email' => 'elena@example.com',
-            'role' => User::ROLE_SPEAKER,
-            'password' => 'ChosenByAdmin123',
-        ])->assertRedirectToRoute('admin.users.index');
-
-        $user = User::where('email', 'elena@example.com')->sole();
-        $this->assertFalse(Hash::check('ChosenByAdmin123', $user->password));
-        Notification::assertSentTo($user, ResetPassword::class);
     }
 
     public function test_administrators_send_a_reset_link_instead_of_setting_a_password(): void
@@ -170,7 +158,7 @@ class UserAccountManagementTest extends TestCase
 
         $this->actingAs($admin)->post(route('admin.users.password-reset', $active))->assertSessionHas('success');
         $this->actingAs($admin)->post(route('admin.users.password-reset', $deactivated))
-            ->assertSessionHas('error', 'Reactivate the account before sending a password reset link.');
+            ->assertSessionHas('error', 'Only an active account can be sent a password reset link.');
 
         Notification::assertSentTo($active, ResetPassword::class);
         Notification::assertNotSentTo($deactivated, ResetPassword::class);
@@ -182,11 +170,16 @@ class UserAccountManagementTest extends TestCase
         User::factory()->create(['first_name' => 'Still', 'last_name' => 'Here']);
         User::factory()->deactivated()->create(['first_name' => 'Long', 'last_name' => 'Gone']);
 
-        $this->actingAs($admin)->get(route('admin.users.index', ['status' => 'deactivated']))
+        $this->actingAs($admin)->get(route('admin.users.deactivated'))
             ->assertOk()
             ->assertSee('Long Gone')
             ->assertSee('Reactivate')
             ->assertDontSee('Still Here');
+
+        $this->actingAs($admin)->get(route('admin.users.index'))
+            ->assertOk()
+            ->assertSee('Still Here')
+            ->assertDontSee('Long Gone');
     }
 
     public function test_deactivated_speakers_are_not_offered_for_new_sessions(): void

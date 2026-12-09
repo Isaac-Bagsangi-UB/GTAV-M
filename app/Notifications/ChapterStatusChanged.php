@@ -7,6 +7,8 @@ use App\Models\Chapter;
 /** A chapter was deactivated, reactivated, archived or restored. Sent to its staff and to administrators. */
 class ChapterStatusChanged extends SignalNotification
 {
+    protected string $category = 'account';
+
     public function __construct(public Chapter $chapter, public string $action, public ?string $reason = null)
     {
         $this->afterCommit();

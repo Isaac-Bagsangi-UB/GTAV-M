@@ -7,6 +7,8 @@ use App\Models\Registration;
 /** For administrators: an attendee asked for a refund. */
 class RefundRequested extends SignalNotification
 {
+    protected string $category = 'review';
+
     public function __construct(public Registration $registration)
     {
         $this->afterCommit();

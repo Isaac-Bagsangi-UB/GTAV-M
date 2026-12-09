@@ -63,6 +63,12 @@ class Event extends Model
     ];
 
     /** Stages in which nothing about the event itself can change any more. */
+    public const SPEAKER_INVITED = 'invited';
+
+    public const SPEAKER_CONFIRMED = 'confirmed';
+
+    public const SPEAKER_DECLINED = 'declined';
+
     public const FINAL_PHASES = ['completed', 'cancelled', 'archived'];
 
     /** Stages in which the event is public and has not started yet. */
@@ -94,6 +100,8 @@ class Event extends Model
             'registration_closed_at' => 'datetime',
             'cancelled_at' => 'datetime',
             'archived_at' => 'datetime',
+            'speaker_proposals_open' => 'boolean',
+            'speaker_proposals_close_at' => 'datetime',
             'capacity' => 'integer',
             'ticket_price' => 'decimal:2',
             'chapter_id' => 'integer',
@@ -150,9 +158,73 @@ class Event extends Model
             ->withTimestamps();
     }
 
+    /** Speakers who agreed to speak: the programme the public sees and the people who may share materials. */
     public function speakers(): BelongsToMany
     {
-        return $this->belongsToMany(User::class, 'event_speaker')->withPivot('topic')->withTimestamps();
+        return $this->belongsToMany(User::class, 'event_speaker')
+            ->using(SpeakerAssignment::class)
+            ->withPivotValue('status', self::SPEAKER_CONFIRMED)
+            ->withPivot(SpeakerAssignment::COLUMNS)
+            ->withTimestamps();
+    }
+
+    /** Every speaker invitation for this event, whatever the reply: invited, confirmed or declined. */
+    public function speakerInvitations(): BelongsToMany
+    {
+        return $this->belongsToMany(User::class, 'event_speaker')
+            ->using(SpeakerAssignment::class)
+            ->withPivot(SpeakerAssignment::COLUMNS)
+            ->withTimestamps();
+    }
+
+    public function speakerProposals(): HasMany
+    {
+        return $this->hasMany(SpeakerProposal::class);
+    }
+
+    /** Whether guest speakers can send a proposal for this event right now. */
+    public function acceptsSpeakerProposals(): bool
+    {
+        return $this->speakerProposalBlocker() === null;
+    }
+
+    /** Why the call for speakers is not taking proposals, or null while it is. */
+    public function speakerProposalBlocker(): ?string
+    {
+        return match (true) {
+            ! $this->speaker_proposals_open => 'This event is not taking speaker proposals.',
+            $this->status !== 'published' || $this->isReadOnly() => 'This event is not taking speaker proposals.',
+            $this->starts_at->isPast() => 'This event has already started.',
+            $this->speaker_proposals_close_at !== null && $this->speaker_proposals_close_at->isPast() => 'The call for speakers closed on '.$this->speaker_proposals_close_at->format('M j, Y').'.',
+            default => null,
+        };
+    }
+
+    /**
+     * Why a guest speaker cannot add, replace or remove their own materials for this event right now, or null when
+     * they can: only confirmed speakers, only while the event is on, and not after their materials deadline.
+     */
+    public function speakerMaterialsBlocker(?SpeakerAssignment $assignment): ?string
+    {
+        return match (true) {
+            $assignment === null || ! $assignment->isConfirmed() => 'Only the confirmed speakers of this event can submit materials.',
+            $this->status === 'cancelled' => 'This event was cancelled, so materials can no longer be changed.',
+            $this->isReadOnly() => $this->readOnlyReason(),
+            $this->ends_at->isPast() => 'This event is over, so materials can no longer be changed.',
+            $assignment->materialsDeadlinePassed() => 'The deadline for materials passed on '.$assignment->materials_due_at->format('M j, Y g:i A').'. Ask the organisers to upload changes for you.',
+            default => null,
+        };
+    }
+
+    /** Whether a speaker invitation for this event can still be accepted or declined. */
+    public function speakerReplyBlocker(): ?string
+    {
+        return match (true) {
+            $this->status === 'cancelled' => 'This event was cancelled.',
+            $this->isReadOnly() => $this->readOnlyReason(),
+            $this->ends_at->isPast() => 'This event is over.',
+            default => null,
+        };
     }
 
     public function staff(): BelongsToMany
@@ -165,6 +237,12 @@ class Event extends Model
     public function materials(): HasMany
     {
         return $this->hasMany(Material::class)->latest();
+    }
+
+    /** Materials attendees may see: organiser uploads, and speaker submissions once an organiser approved them. */
+    public function publishedMaterials(): HasMany
+    {
+        return $this->materials()->where('status', Material::APPROVED);
     }
 
     public function checkIns(): HasMany

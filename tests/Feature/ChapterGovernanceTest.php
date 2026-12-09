@@ -104,7 +104,7 @@ class ChapterGovernanceTest extends TestCase
         ]))->assertSessionHasErrors('chapter_id');
         $this->actingAs($manager)->post(route('manage.events.lifecycle', [$draft, 'publish']))->assertSessionHas('error');
         $this->actingAs($manager)->post(route('manage.events.staff.store', $upcoming), ['staff_id' => $gate->id])->assertSessionHas('error');
-        $this->actingAs($admin)->post(route('admin.users.store'), [
+        $this->actingAs($admin)->post(route('admin.invitations.store'), [
             'first_name' => 'Nia', 'last_name' => 'Cole', 'email' => 'nia@example.com', 'role' => User::ROLE_GATE, 'chapter_id' => $chapter->id,
         ])->assertSessionHasErrors('chapter_id');
         $this->assertSame('draft', $draft->fresh()->status);

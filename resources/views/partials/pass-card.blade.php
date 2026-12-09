@@ -52,7 +52,7 @@
                 <p @class(['pass-card-notice', 'is-pending' => $registration->refund_status === 'requested', 'is-ok' => $registration->refund_status === 'refunded'])>
                     @include('partials.icon', ['name' => $registration->refund_status === 'refunded' ? 'check' : 'clock'])
                     <span>{{ \App\Models\Registration::REFUND_STATUSES[$registration->refund_status] }}
-                        @if ($registration->refund_status === 'refunded') · ${{ number_format((float) $registration->refund_amount, 2) }} on {{ $registration->refunded_at->format('M j, Y') }}@endif
+                        @if ($registration->refund_status === 'refunded') · ${{ number_format((float) $registration->refunded_amount, 2) }} on {{ $registration->refunded_at->format('M j, Y') }}@endif
                         @if ($registration->refund_status === 'declined' && $registration->refund_note) · {{ $registration->refund_note }}@endif
                     </span>
                 </p>

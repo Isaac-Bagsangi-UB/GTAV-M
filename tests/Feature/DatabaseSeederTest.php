@@ -94,9 +94,20 @@ class DatabaseSeederTest extends TestCase
             ->whereDoesntHave('checkIns', fn ($q) => $q->where('result', 'admitted'))
             ->count());
 
+        // A confirmed ticket was paid and verified, or was free: never still awaiting payment.
+        $this->assertSame(0, Registration::where('status', Registration::CONFIRMED)->where('payment_status', Registration::PAYMENT_PENDING)->count());
+
         // Nobody holds two live tickets for the same event.
         $this->assertSame(0, Registration::where('status', Registration::CONFIRMED)
             ->select('user_id', 'event_id')->groupBy('user_id', 'event_id')->havingRaw('count(*) > 1')->get()->count());
+
+        // Demo accounts sign straight in: none is held at the confirm-email page.
+        $this->assertSame(0, User::where('email', 'like', '%@gtavm.test')->whereNull('email_verified_at')->count());
+
+        // Running the seeder again changes nothing instead of failing or duplicating records.
+        $before = collect(['users', 'chapters', 'events', 'registrations', 'check_ins'])->mapWithKeys(fn (string $table) => [$table => DB::table($table)->count()]);
+        $this->seed(DatabaseSeeder::class);
+        $this->assertSame($before->all(), $before->map(fn (int $count, string $table) => DB::table($table)->count())->all());
     }
 
     public function test_the_seeder_adds_the_bundled_venue_photo_for_each_city_without_internet(): void

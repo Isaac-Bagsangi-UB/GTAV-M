@@ -66,7 +66,7 @@ class ChapterGovernance
                 ->whereHas('event', fn (Builder $q) => $q->where('ends_at', '<', now()))->count(),
             'materials' => Material::query()->whereIn('event_id', $eventIds())->count(),
             'users' => $chapter->users()->count(),
-            'active_users' => $chapter->users()->whereNull('deactivated_at')->count(),
+            'active_users' => $chapter->users()->active()->count(),
             'managers' => $chapter->managers()->count(),
             'financial_records' => $registrations()->where('amount_paid', '>', 0)->count(),
             'revenue' => (float) $registrations()->where('status', Registration::CONFIRMED)->sum('amount_paid'),

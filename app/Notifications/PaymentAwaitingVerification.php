@@ -7,6 +7,8 @@ use App\Models\Registration;
 /** For the event's chapter managers and administrators: a payment needs checking. */
 class PaymentAwaitingVerification extends SignalNotification
 {
+    protected string $category = 'review';
+
     public function __construct(public Registration $registration)
     {
         $this->afterCommit();

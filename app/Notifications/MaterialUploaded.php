@@ -7,6 +7,8 @@ use App\Models\Material;
 /** A workshop file was added to an event the recipient attends, speaks at or manages. */
 class MaterialUploaded extends SignalNotification
 {
+    protected string $category = 'events';
+
     public function __construct(public Material $material)
     {
         $this->afterCommit();

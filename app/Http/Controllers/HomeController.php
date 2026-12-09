@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Chapter;
 use App\Models\Event;
+use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -11,8 +12,13 @@ use Illuminate\View\View;
 
 class HomeController extends Controller
 {
-    public function index(Request $request): View
+    public function index(Request $request): View|RedirectResponse
     {
+        // Guest speakers do not browse or book events, so the public front page gives way to their portal.
+        if ($request->user()?->hasRole(User::ROLE_SPEAKER)) {
+            return redirect()->route('speaker.dashboard');
+        }
+
         // The brand intro plays once per visit (session), never on later visits to the home page.
         $showIntro = ! $request->session()->has('intro_seen');
         $request->session()->put('intro_seen', true);

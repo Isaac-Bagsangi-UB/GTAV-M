@@ -104,6 +104,17 @@ class EventFactory extends Factory
     }
 
     /**
+     * Indicate that the event has a call for speakers open, closing the day before registration closes.
+     */
+    public function acceptingSpeakerProposals(): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'speaker_proposals_open' => true,
+            'speaker_proposals_close_at' => $attributes['registration_closes_at']->copy()->subDay(),
+        ]);
+    }
+
+    /**
      * Indicate that the event is a draft, not visible to attendees.
      */
     public function draft(): static

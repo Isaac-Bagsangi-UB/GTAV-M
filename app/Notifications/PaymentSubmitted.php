@@ -7,6 +7,8 @@ use App\Models\Registration;
 /** The attendee's paid registration was received and is waiting for the payment check. */
 class PaymentSubmitted extends SignalNotification
 {
+    protected string $category = 'tickets';
+
     public function __construct(public Registration $registration)
     {
         $this->afterCommit();

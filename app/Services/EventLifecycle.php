@@ -9,7 +9,11 @@ use App\Models\User;
 use App\Notifications\CertificateAvailable;
 use App\Notifications\EventCancelled;
 use App\Notifications\EventCapacityReached;
+use App\Notifications\EventPublished;
 use App\Notifications\EventScheduleChanged;
+use App\Notifications\RegistrationMilestone;
+use App\Notifications\SpeakerCertificateAvailable;
+use App\Notifications\SpeakerSessionChanged;
 use App\Support\Recipients;
 use DateTimeInterface;
 use Illuminate\Support\Facades\DB;
@@ -241,6 +245,31 @@ class EventLifecycle
         AuditLog::record('event.published', 'Published "'.$event->title.'"', $user, subject: $event,
             old: ['status' => $from], new: ['status' => 'published']);
         $this->syncPhase($event, log: false);
+
+        // The organisers (except whoever published it), and the speakers and gate staff already assigned to it.
+        Notification::send(Recipients::paymentReviewers($event)->reject(fn (User $person) => $person->is($user)), new EventPublished($event));
+        Notification::send(User::active()->whereIn('id', $event->speakers()->select('users.id'))->get(), new EventPublished($event, EventPublished::SPEAKER));
+        Notification::send(User::active()->whereIn('id', $event->staff()->select('users.id'))->get(), new EventPublished($event, EventPublished::GATE));
+    }
+
+    /**
+     * Tells the event's organisers when registrations pass half and 90% of the seats. Each milestone is announced
+     * once (see RegistrationMilestone::dedupeKey); the last seat has its own notification.
+     */
+    public function announceMilestones(Event $event): void
+    {
+        if ($event->status !== 'published' || $event->capacity <= 0) {
+            return;
+        }
+
+        $confirmed = $event->confirmedCount();
+        $reached = collect(RegistrationMilestone::PERCENTS)
+            ->filter(fn (int $percent) => $confirmed * 100 >= $percent * $event->capacity && $confirmed < $event->capacity)
+            ->last();
+
+        if ($reached !== null) {
+            Notification::send(Recipients::paymentReviewers($event), new RegistrationMilestone($event, $reached, $confirmed));
+        }
     }
 
     public function unpublish(Event $event, User $user): void
@@ -287,7 +316,7 @@ class EventLifecycle
 
         $recipients = User::active()
             ->where(fn ($q) => $q->whereIn('id', $event->confirmedRegistrations()->select('user_id'))
-                ->orWhereIn('id', $event->speakers()->select('users.id'))
+                ->orWhereIn('id', $event->speakerInvitations()->wherePivot('status', '!=', Event::SPEAKER_DECLINED)->select('users.id'))
                 ->orWhereIn('id', $event->staff()->select('users.id')))
             ->get();
         Notification::send($recipients, new EventCancelled($event));
@@ -340,14 +369,22 @@ class EventLifecycle
             $event->save();
             [$old, $new] = AuditLog::changesOf($event);
 
+            $changes = [];
+            foreach (self::SCHEDULE_FIELDS as $field) {
+                if (array_key_exists($field, $new)) {
+                    $changes[self::FIELD_LABELS[$field]] = ['from' => $this->readable($before[$field]), 'to' => $this->readable($event->{$field})];
+                }
+            }
+
+            // Confirmed speakers and assigned gate staff always hear about a new date, time or venue, whether or not
+            // tickets were sold.
+            if ($scheduleChanged && $event->status !== 'draft') {
+                Notification::send(User::active()->whereIn('id', $event->speakers()->select('users.id'))->get(), new SpeakerSessionChanged($event, $changes));
+                Notification::send(User::active()->whereIn('id', $event->staff()->select('users.id'))->get(), new EventScheduleChanged($event, $changes, forGateStaff: true));
+            }
+
             $notified = 0;
             if ($mustNotify) {
-                $changes = [];
-                foreach (self::SCHEDULE_FIELDS as $field) {
-                    if (array_key_exists($field, $new)) {
-                        $changes[self::FIELD_LABELS[$field]] = ['from' => $this->readable($before[$field]), 'to' => $this->readable($event->{$field})];
-                    }
-                }
                 $holders = User::active()->whereIn('id', $event->confirmedRegistrations()->select('user_id'))->get();
                 Notification::send($holders, new EventScheduleChanged($event, $changes));
                 $notified = $holders->count();
@@ -418,6 +455,7 @@ class EventLifecycle
         }
 
         if ($phase === 'completed') {
+            Notification::send(User::active()->whereIn('id', $event->speakers()->select('users.id'))->get(), new SpeakerCertificateAvailable($event));
             $event->confirmedRegistrations()->whereNotNull('checked_in_at')->with('user')->get()
                 ->each(fn (Registration $registration) => $registration->user->notify(new CertificateAvailable($registration->setRelation('event', $event))));
         }
