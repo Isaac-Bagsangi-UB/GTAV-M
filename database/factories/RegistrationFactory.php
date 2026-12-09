@@ -29,9 +29,25 @@ class RegistrationFactory extends Factory
             'qr_token' => RegistrationService::newToken(),
             'status' => Registration::CONFIRMED,
             'amount_paid' => 150,
+            'payment_status' => Registration::PAYMENT_VERIFIED,
+            'payment_method' => 'bank_transfer',
+            'payment_reference' => 'TRX-'.fake()->numerify('########'),
+            'paid_at' => now()->subDays(3),
             'checked_in_at' => null,
             'cancelled_at' => null,
         ];
+    }
+
+    /**
+     * Indicate that the payment was submitted but not yet checked: the seat is held, no ticket yet.
+     */
+    public function pendingPayment(): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'status' => Registration::PENDING,
+            'payment_status' => Registration::PAYMENT_PENDING,
+            'paid_at' => null,
+        ]);
     }
 
     /**

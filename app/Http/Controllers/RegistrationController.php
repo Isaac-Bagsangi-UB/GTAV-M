@@ -6,9 +6,11 @@ use App\Exceptions\RegistrationException;
 use App\Models\AuditLog;
 use App\Models\Event;
 use App\Models\Registration;
+use App\Services\PaymentService;
 use App\Services\RegistrationService;
 use App\Support\QrCode;
 use Barryvdh\DomPDF\Facade\Pdf;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -40,7 +42,7 @@ class RegistrationController extends Controller
         $search = mb_strtolower(trim((string) $request->query('q')));
 
         $registrations = $request->user()->registrations()
-            ->with(['event' => fn ($q) => $q->with('chapter')->withCount('materials')])
+            ->with(['event' => fn ($q) => $q->with('chapter')->withCount(['publishedMaterials as materials_count'])])
             ->get()
             ->filter(fn (Registration $r) => (! $type || $r->event->type === $type)
                 && ($search === '' || str_contains(mb_strtolower(implode(' ', [
@@ -49,10 +51,12 @@ class RegistrationController extends Controller
             ->sortBy(fn (Registration $r) => $r->event->starts_at)
             ->values();
 
+        // A registration for a cancelled event counts as cancelled, whatever its own status: its ticket is void.
+        $active = fn (Registration $r) => in_array($r->status, Registration::HOLDS_SEAT, true) && $r->event->status !== 'cancelled';
         $groups = [
-            'upcoming' => $registrations->filter(fn ($r) => $r->isConfirmed() && $r->event->ends_at->isFuture())->values(),
-            'past' => $registrations->filter(fn ($r) => $r->isConfirmed() && $r->event->ends_at->isPast())->reverse()->values(),
-            'cancelled' => $registrations->reject(fn ($r) => $r->isConfirmed())->values(),
+            'upcoming' => $registrations->filter(fn ($r) => $active($r) && $r->event->ends_at->isFuture())->values(),
+            'past' => $registrations->filter(fn ($r) => $active($r) && $r->event->ends_at->isPast())->reverse()->values(),
+            'cancelled' => $registrations->reject($active)->values(),
         ];
 
         return view('registrations.index', [
@@ -64,16 +68,62 @@ class RegistrationController extends Controller
         ]);
     }
 
+    /** Registers the attendee. Paid events also need how they paid and the payment reference, checked by staff. */
     public function store(Request $request, Event $event, RegistrationService $service): RedirectResponse
     {
+        // Payment details are only checked when a seat can actually be taken; otherwise the reason it cannot is shown.
+        $payment = (float) $event->ticket_price > 0 && $event->registrationState() === 'open' ? $request->validate(Registration::paymentRules(), [
+            'payment_method.required' => 'Choose how you paid.',
+            'payment_reference.required' => 'Enter the reference of your transfer or purchase order.',
+            'payment_reference.regex' => 'Use letters, numbers, spaces and - / # . _ only.',
+        ]) : [];
+
         try {
-            $registration = $service->register($request->user(), $event);
+            $registration = $service->register($request->user(), $event, $payment);
+        } catch (RegistrationException $e) {
+            return back()->withInput()->with('error', $e->getMessage());
+        }
+
+        return redirect()->route('registrations.index')->with('success', $registration->isPending()
+            ? 'Your seat for '.$event->title.' is held. We are checking your payment; your entry pass is issued as soon as it is verified. Reference '.$registration->reference_code.'.'
+            : 'You are registered for '.$event->title.'. Reference '.$registration->reference_code.'. Your entry pass is ready to download.');
+    }
+
+    /**
+     * Where one of the attendee's registrations stands. Polled by the page while a payment awaits verification,
+     * so the card updates even without the live connection.
+     */
+    public function status(Request $request, Registration $registration): JsonResponse
+    {
+        $this->ensureOwner($request, $registration);
+        $registration->loadMissing('event');
+
+        return response()->json([
+            'id' => $registration->id,
+            'reference' => $registration->reference_code,
+            'status' => $registration->status,
+            'state' => $registration->transactionState(),
+            'payment' => $registration->paymentLabel(),
+            'refund' => $registration->refund_status ? Registration::REFUND_STATUSES[$registration->refund_status] : null,
+            'event_cancelled' => $registration->event->status === 'cancelled',
+        ])->header('Cache-Control', 'no-store');
+    }
+
+    /** The attendee asks for their money back on a cancelled registration, or one for a cancelled event. */
+    public function requestRefund(Request $request, Registration $registration, PaymentService $payments): RedirectResponse
+    {
+        $this->ensureOwner($request, $registration);
+        $data = $request->validate(['reason' => ['required', 'string', 'min:5', 'max:1000']], [
+            'reason.required' => 'Tell us briefly why you are asking for a refund.',
+        ]);
+
+        try {
+            $payments->requestRefund($registration, $data['reason']);
         } catch (RegistrationException $e) {
             return back()->with('error', $e->getMessage());
         }
 
-        return redirect()->route('registrations.index')
-            ->with('success', 'You are registered for '.$event->title.'. Reference '.$registration->reference_code.'. Your entry pass is ready to download.');
+        return back()->with('success', 'Refund requested for '.$registration->reference_code.'. We will let you know as soon as it is processed.');
     }
 
     public function destroy(Request $request, Registration $registration, RegistrationService $service): RedirectResponse
@@ -94,6 +144,7 @@ class RegistrationController extends Controller
     {
         $this->ensureOwner($request, $registration);
         abort_unless($registration->isConfirmed(), 403, 'This registration is not active, so no pass is available.');
+        abort_if($registration->event->status === 'cancelled', 403, 'This event was cancelled, so its entry passes are no longer valid.');
 
         $registration->load(['user', 'event.chapter']);
         AuditLog::record('pass.downloaded', 'Downloaded the entry pass for "'.$registration->event->title.'" ('.$registration->reference_code.')', subject: $registration);

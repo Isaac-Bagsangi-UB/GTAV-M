@@ -282,6 +282,59 @@
         if (submit) submit.addEventListener('click', function () { check('submit'); });
     });
 
+    /* ---- Email fields that are checked as they are filled in (forgotten password) ----
+       Empty and badly formed addresses get a message beside the field once it is left, which then updates as the
+       person types; the form is not sent until the address looks right. The server checks it again either way. */
+    document.querySelectorAll('form[data-live-email]').forEach(function (form) {
+        var email = form.querySelector('input[type="email"]');
+        if (!email) return;
+        var holder = email.closest('.field') || email.parentElement;
+        var touched = false;
+
+        var messageFor = function (value) {
+            if (value === '') return 'Enter the email address of your account.';
+            if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value) || email.validity.typeMismatch) return 'Enter a valid email address, like name@example.com.';
+            return '';
+        };
+
+        var check = function (show) {
+            var message = messageFor(email.value.trim());
+            email.setCustomValidity(message);
+            if (!show) return message;
+            var live = holder.querySelector('[data-live-error]');
+            if (message && !live) {
+                live = document.createElement('div');
+                live.className = 'error';
+                live.id = (email.id || 'email') + '-live-error';
+                live.setAttribute('data-live-error', '');
+                live.setAttribute('role', 'alert');
+                email.insertAdjacentElement('afterend', live);
+            }
+            if (live) {
+                live.textContent = message;
+                live.hidden = !message;
+            }
+            // The server's message from the last attempt gives way to the live one.
+            holder.querySelectorAll('.error:not([data-live-error])').forEach(function (old) { old.remove(); });
+            email.setAttribute('aria-invalid', message ? 'true' : 'false');
+            if (message) email.setAttribute('aria-describedby', live.id); else email.removeAttribute('aria-describedby');
+            return message;
+        };
+
+        // The messages beside the field replace the browser's own bubble.
+        form.noValidate = true;
+        email.addEventListener('blur', function () { if (email.value !== '') touched = true; check(touched); });
+        email.addEventListener('input', function () { check(touched); });
+        form.addEventListener('submit', function (event) {
+            touched = true;
+            if (check(true)) {
+                event.preventDefault();
+                event.stopImmediatePropagation();
+                email.focus();
+            }
+        }, true);
+    });
+
     /* ---- Search forms leave empty fields out of the address, so links stay short and shareable ---- */
     document.querySelectorAll('form[method="GET"][data-clean-query]').forEach(function (form) {
         form.addEventListener('submit', function () {
@@ -536,6 +589,7 @@
 
             fetch(link.href, { headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'text/html' }, credentials: 'same-origin' })
                 .then(function (response) {
+                    if ((response.status === 401 || response.status === 419) && window.gtavmSessionEnded) { window.gtavmSessionEnded(); throw new Error('signed out'); }
                     if (!response.ok) throw new Error(String(response.status));
                     return response.text();
                 })
@@ -552,4 +606,231 @@
             if (event.target === auditDialog) auditDialog.close();
         });
     }
+})();
+
+/* GTAV-M session guard. The server is the real control (no-store pages, a session and role check on every request);
+ * this only makes sure a page the browser restores from memory, or keeps open in another tab, is never shown to the
+ * wrong person. It never touches the Back button or the history. */
+(function () {
+    'use strict';
+
+    var meta = document.querySelector('meta[name="session-user"]');
+    var SESSION_KEY = 'gtavm.session.user';
+
+    // Leave the private state of the last account behind once it signs out (notification ids already shown).
+    function forgetPrivateState() {
+        try {
+            Object.keys(window.sessionStorage).forEach(function (key) {
+                if (key.indexOf('gtavm.signal.') === 0) window.sessionStorage.removeItem(key);
+            });
+        } catch (e) { /* storage unavailable: nothing kept */ }
+    }
+
+    document.addEventListener('submit', function (event) {
+        if (!event.target.matches || !event.target.matches('form[data-logout]')) return;
+        forgetPrivateState();
+        try { window.localStorage.setItem(SESSION_KEY, ''); } catch (e) {}
+    });
+
+    if (!meta) return;
+
+    var userId = meta.getAttribute('content');
+    var statusUrl = meta.getAttribute('data-status-url');
+    var root = document.documentElement;
+
+    // userId is '' on a page built for a visitor. Reloading lets the server decide: the page again if the session is
+    // still the same, the signed-in version (or the account's dashboard, for the login page) after a sign-in, and the
+    // login page with a message after the session ended.
+    function leave() {
+        root.classList.add('session-checking');
+        window.location.reload();
+    }
+    window.gtavmSessionEnded = leave;
+
+    function verify() {
+        return fetch(statusUrl, { headers: { Accept: 'application/json' }, credentials: 'same-origin', cache: 'no-store' })
+            .then(function (response) { return response.ok ? response.json() : null; })
+            .then(function (data) {
+                if (!data || String(data.user_id || '') !== userId) { leave(); return; }
+                root.classList.remove('session-checking');
+            })
+            // Offline: there is nothing newer to show, and the server still refuses anything it should.
+            .catch(function () { root.classList.remove('session-checking'); });
+    }
+
+    // Back or Forward may show this page without asking the server: restored from the browser's memory (persisted),
+    // or loaded from its HTTP cache, which browsers reuse for history navigation even on pages marked no-cache. Hide
+    // it until the session is confirmed to be the same account (or still no account, for a visitor's page).
+    function cameFromHistory(event) {
+        if (event.persisted) return true;
+        var entry = window.performance && performance.getEntriesByType ? performance.getEntriesByType('navigation')[0] : null;
+        return !!entry && entry.type === 'back_forward';
+    }
+    window.addEventListener('pageshow', function (event) {
+        if (!cameFromHistory(event)) return;
+        root.classList.add('session-checking');
+        verify();
+    });
+
+    // Another tab logged in, logged out or signed in as someone else: this tab's page belongs to the old session.
+    try { window.localStorage.setItem(SESSION_KEY, userId); } catch (e) {}
+    window.addEventListener('storage', function (event) {
+        if (event.key === SESSION_KEY && event.newValue !== userId) leave();
+    });
+})();
+
+/* ---- Role and chapter: the chapter is asked for, and required, only for roles that work within one ---- */
+(function () {
+    document.querySelectorAll('[data-access-fields]').forEach(function (group) {
+        var chapterRoles = (group.getAttribute('data-chapter-roles') || '').split(',');
+        var role = group.querySelector('[data-role-select]');
+        var field = group.querySelector('[data-chapter-field]');
+        var chapter = field ? field.querySelector('select') : null;
+        if (!role || !chapter) return;
+
+        function sync() {
+            var needsChapter = chapterRoles.indexOf(role.value) !== -1;
+            // Hidden and disabled together: the value is not sent, and the browser does not ask for it.
+            field.hidden = !needsChapter;
+            chapter.disabled = !needsChapter;
+            chapter.required = needsChapter;
+        }
+        role.addEventListener('change', sync);
+        sync();
+    });
+})();
+
+/* ---- "More actions" menus in table rows (menu button pattern) and the dialogs their items open ----
+   While open, the list is moved to the end of <body>: tables scroll sideways and have a blur behind them, and either
+   would otherwise cut the list off. It goes back into its row when it closes. */
+(function () {
+    var menus = Array.prototype.slice.call(document.querySelectorAll('[data-row-menu]'));
+
+    menus.forEach(function (menu) {
+        menu.list = menu.querySelector('.row-menu-list');
+        menu.list.menu = menu;
+    });
+
+    function items(menu) {
+        return Array.prototype.slice.call(menu.list.querySelectorAll('[role="menuitem"]'));
+    }
+
+    function close(menu, returnFocus) {
+        if (!menu.open) return;
+        menu.open = false;
+        if (returnFocus) menu.querySelector('summary').focus({ preventScroll: true });
+    }
+
+    function closeAll(except) {
+        menus.forEach(function (menu) { if (menu !== except) close(menu, false); });
+    }
+
+    // Below the button, aligned to its right edge; above it when there is no room below.
+    function place(menu) {
+        var list = menu.list;
+        var toggle = menu.querySelector('summary').getBoundingClientRect();
+        document.body.appendChild(list);
+        list.classList.add('is-floating');
+        var width = list.offsetWidth;
+        var height = list.offsetHeight;
+        var top = toggle.bottom + 6;
+        if (top + height > window.innerHeight - 8 && toggle.top - height - 6 > 8) top = toggle.top - height - 6;
+        var left = Math.max(8, Math.min(toggle.right - width, document.documentElement.clientWidth - width - 8));
+        list.style.top = (top + window.scrollY) + 'px';
+        list.style.left = (left + window.scrollX) + 'px';
+    }
+
+    function putBack(menu) {
+        var list = menu.list;
+        list.classList.remove('is-floating');
+        list.style.top = '';
+        list.style.left = '';
+        if (list.parentNode !== menu) menu.appendChild(list);
+    }
+
+    function onKeydown(menu, event) {
+        if (!menu.open) return;
+        var list = items(menu);
+        var index = list.indexOf(document.activeElement);
+        var next = null;
+        if (event.key === 'ArrowDown') next = list[(index + 1) % list.length];
+        else if (event.key === 'ArrowUp') next = list[(index - 1 + list.length) % list.length];
+        else if (event.key === 'Home') next = list[0];
+        else if (event.key === 'End') next = list[list.length - 1];
+        else if (event.key === 'Escape') {
+            event.preventDefault();
+            close(menu, true);
+        } else if (event.key === 'Tab') {
+            event.preventDefault();
+            close(menu, true);
+        }
+        if (next) {
+            event.preventDefault();
+            next.focus({ preventScroll: true });
+        }
+    }
+
+    menus.forEach(function (menu) {
+        menu.addEventListener('toggle', function () {
+            if (!menu.open) {
+                putBack(menu);
+                return;
+            }
+            closeAll(menu);
+            place(menu);
+            var first = items(menu)[0];
+            if (first) first.focus({ preventScroll: true });
+        });
+        menu.addEventListener('keydown', function (event) { onKeydown(menu, event); });
+        menu.list.addEventListener('keydown', function (event) { onKeydown(menu, event); });
+    });
+
+    if (menus.length) {
+        document.addEventListener('click', function (event) {
+            menus.forEach(function (menu) {
+                if (menu.open && !menu.contains(event.target) && !menu.list.contains(event.target)) close(menu, false);
+            });
+        });
+        window.addEventListener('resize', function () {
+            menus.forEach(function (menu) { if (menu.open) place(menu); });
+        });
+        window.addEventListener('scroll', function (event) {
+            if (!(event.target instanceof Element && event.target.closest('.row-menu-list'))) closeAll(null);
+        }, true);
+    }
+
+    document.addEventListener('click', function (event) {
+        var target = event.target instanceof Element ? event.target : null;
+        if (!target) return;
+
+        var opener = target.closest('[data-dialog-open]');
+        if (opener) {
+            var dialog = document.getElementById(opener.getAttribute('data-dialog-open'));
+            if (!dialog || typeof dialog.showModal !== 'function') return;
+            var list = opener.closest('.row-menu-list');
+            var menu = list ? list.menu : null;
+            // The menu item disappears with its menu, so focus goes back to the menu's button afterwards.
+            dialog.returnFocusTo = menu ? menu.querySelector('summary') : opener;
+            if (menu) close(menu, false);
+            dialog.showModal();
+            var field = dialog.querySelector('textarea, input:not([type="hidden"]), select');
+            if (field) field.focus();
+            return;
+        }
+
+        var closer = target.closest('[data-dialog-close]');
+        if (closer && closer.closest('dialog')) closer.closest('dialog').close();
+    });
+
+    document.querySelectorAll('dialog.reason-dialog').forEach(function (dialog) {
+        // A click on the dark backdrop closes it, like Escape and "Go back".
+        dialog.addEventListener('click', function (event) {
+            if (event.target === dialog) dialog.close();
+        });
+        dialog.addEventListener('close', function () {
+            var form = dialog.querySelector('form');
+            if (form) form.reset();
+            if (dialog.returnFocusTo) dialog.returnFocusTo.focus();
+        });
+    });
 })();

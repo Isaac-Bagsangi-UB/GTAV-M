@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Chapter;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -45,13 +46,14 @@ class ProfileTest extends TestCase
         $this->actingAs($user)->put(route('profile.update'), [
             'first_name' => 'Ana', 'last_name' => 'Cruz', 'email' => $user->email,
             'company' => 'New Freight Co', 'job_title' => 'Buyer', 'phone' => '+63 900 000 0000',
-            'role' => User::ROLE_ADMIN,
+            'role' => User::ROLE_ADMIN, 'chapter_id' => Chapter::factory()->create()->id,
         ])->assertSessionHasNoErrors()->assertSessionHas('success');
 
         $user->refresh();
         $this->assertSame('Ana Cruz', $user->name);
         $this->assertSame('New Freight Co', $user->company);
         $this->assertSame(User::ROLE_ATTENDEE, $user->role);
+        $this->assertNull($user->chapter_id);
         $this->assertDatabaseHas('audit_logs', ['action' => 'profile.updated', 'user_id' => $user->id]);
     }
 

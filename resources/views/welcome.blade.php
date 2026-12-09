@@ -1,7 +1,7 @@
 @extends('layouts.app')
 
 @section('title', 'Regional expos, summits and workshops')
-@section('description', 'Register once for every Global Trade Association expo, summit and workshop. Download your QR entry pass, certificates and workshop materials from one account.')
+@section('description', 'One account for every Global Trade Association event. Discover global expos, connect with industry leaders, register once and receive your QR entry pass.')
 
 @push('head')
     <script type="application/ld+json">{!! json_encode([
@@ -19,10 +19,10 @@
         <div class="container hero-grid">
             <div class="hero-copy">
                 <div class="eyebrow">Global Trade Association</div>
-                <h1>One registration for <em>every</em> expo, summit and workshop.</h1>
-                <p>Register once, download your QR entry pass, and walk straight through the gate. Certificates and workshop materials are waiting in your account afterwards.</p>
+                <h1>One account. <em>Every</em> event. Endless opportunities.</h1>
+                <p>Discover global expos, connect with industry leaders, and manage every event experience in one place. Register once, receive your QR entry pass, and keep your event essentials within reach.</p>
                 <div class="actions">
-                    <a class="btn btn-primary" href="{{ route('events.index') }}">Browse events</a>
+                    <a class="btn btn-primary" href="{{ route('events.index') }}">Find your next event</a>
                     @guest
                         <a class="btn" href="{{ route('register') }}">Create an account</a>
                     @endguest

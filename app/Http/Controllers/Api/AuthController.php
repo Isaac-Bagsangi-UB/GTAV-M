@@ -13,6 +13,7 @@ class AuthController extends Controller
     /** POST /api/v1/auth/token: exchange email + password for a bearer token. */
     public function token(Request $request): JsonResponse
     {
+        $request->merge(['email' => User::normalizeEmail($request->string('email')->toString())]);
         $data = $request->validate([
             'email' => ['required', 'email'],
             'password' => ['required', 'string'],
@@ -26,7 +27,7 @@ class AuthController extends Controller
         }
 
         if (! $user->isActive()) {
-            return response()->json(['message' => 'This account has been deactivated.'], 403);
+            return response()->json(['message' => $user->blockedMessage()], 403);
         }
 
         $token = $user->createToken($data['device_name'] ?? 'api-client');
@@ -63,6 +64,8 @@ class AuthController extends Controller
             'role' => $user->role,
             'company' => $user->company,
             'chapter_id' => $user->chapter_id,
+            // Until this is true, every other endpoint answers 403 "Your email address is not verified."
+            'email_verified' => $user->hasVerifiedEmail(),
         ];
     }
 }

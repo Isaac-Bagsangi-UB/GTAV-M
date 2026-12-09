@@ -26,6 +26,15 @@ class DatabaseSeeder extends Seeder
 
     public function run(): void
     {
+        // The demo data is built once. Running the seeder again only refreshes the demo sign-ins instead of failing
+        // halfway or duplicating chapters and events; "php artisan migrate:fresh --seed" rebuilds everything.
+        if (Chapter::exists()) {
+            $this->command?->warn('The database already holds demo data: only the demo accounts were refreshed. Run "php artisan migrate:fresh --seed" to rebuild it.');
+            $this->call(DemoAccountsSeeder::class);
+
+            return;
+        }
+
         // ---- Chapters and their staff -----------------------------------
         $admin = $this->user('Amara Okafor', 'admin@gtavm.test', User::ROLE_ADMIN, 'Global Trade Association');
         $this->organizerId = $admin->id;
@@ -54,6 +63,25 @@ class DatabaseSeeder extends Seeder
             $this->user('Rafael Mendoza', 'speaker2@gtavm.test', User::ROLE_SPEAKER, 'Pacific Customs Advisory'),
         ]);
 
+        // Each chapter books its own pair of guest speakers (a lead and a workshop speaker), so nobody stands on two
+        // stages in different cities on the same day. The two demo speaker accounts cover South East Asia.
+        $roster = ['SEA' => [$speakers[0], $speakers[1]]];
+        foreach ([
+            'NAM' => [['Dr. Marcus Bell', 'Gulf Freight Analytics'], ['Jessica Huang', 'Lone Star Customs Brokers']],
+            'SAM' => [['Beatriz Almeida', 'Santos Port Authority'], ['Rodrigo Pereira', 'Andes Trade Partners']],
+            'EUR' => [['Dr. Pieter de Jong', 'Rotterdam School of Logistics'], ['Claire Dubois', 'EuroCustoms Consulting']],
+            'NAS' => [['Dmitri Volkov', 'Trans-Siberian Rail Freight'], ['Anna Sokolova', 'Ural Export Council']],
+            'WAS' => [['Dr. Layla Haddad', 'Gulf Trade Institute'], ['Karim Nasser', 'Jebel Ali Logistics']],
+            'EAS' => [['Prof. Hiroshi Nakamura', 'Kanto Supply Chain Lab'], ['Min-ji Park', 'Busan Port Data']],
+            'SAS' => [['Dr. Ananya Rao', 'Institute of Trade Logistics'], ['Vikram Mehta', 'Nhava Sheva Forwarders']],
+        ] as $code => $pair) {
+            $roster[$code] = array_map(
+                fn (array $person, int $n) => $this->user($person[0], 'speaker.'.strtolower($code).($n + 1).'@example.com', User::ROLE_SPEAKER, $person[1]),
+                $pair,
+                [0, 1],
+            );
+        }
+
         // ---- Attendees --------------------------------------------------
         $demoAttendee = $this->user('Jordan Reyes', 'attendee@gtavm.test', User::ROLE_ATTENDEE, 'Reyes Freight Solutions');
 
@@ -75,6 +103,7 @@ class DatabaseSeeder extends Seeder
         foreach ($sets as [$chapter, $city, $venue, $gate]) {
             $this->gateStaffId = $gate->id;
             $isSoutheastAsia = $chapter->code === 'SEA';
+            [$lead, $second] = $roster[$chapter->code];
 
             // 1. A finished expo: produces check-in history and certificates.
             $pastStart = now()->subDays(40)->setTime(9, 0);
@@ -88,7 +117,7 @@ class DatabaseSeeder extends Seeder
                 'capacity' => 40, 'ticket_price' => 180,
             ]);
             $this->fill($past, $attendees, 22, 0.85, $gate, $isSoutheastAsia ? $demoAttendee : null, true, 2);
-            $past->speakers()->attach($speakers[0]->id, ['topic' => 'Opening keynote: resilient supply chains']);
+            $past->speakers()->attach($lead->id, ['topic' => 'Opening keynote: resilient supply chains']);
 
             // 2. An upcoming expo with registration open, plus two workshops inside it.
             $expoStart = now()->addDays(25)->setTime(9, 0);
@@ -102,6 +131,12 @@ class DatabaseSeeder extends Seeder
                 'capacity' => 60, 'ticket_price' => 220,
             ]);
             $this->fill($expo, $attendees, 18, 0, null, $isSoutheastAsia ? $demoAttendee : null, true, 3);
+            $expo->speakers()->attach($second->id, [
+                'topic' => 'Opening address: the year ahead in regional trade',
+                'session_starts_at' => $expoStart->copy()->setTime(9, 30),
+                'session_ends_at' => $expoStart->copy()->setTime(10, 15),
+                'room' => 'Main stage',
+            ]);
 
             $workshopA = $this->event($chapter, [
                 'parent_id' => $expo->id,
@@ -114,7 +149,7 @@ class DatabaseSeeder extends Seeder
                 'capacity' => 12, 'ticket_price' => 60,
             ]);
             $this->fill($workshopA, $attendees, 11, 0); // one seat left: try the capacity rule
-            $workshopA->speakers()->attach($speakers[1]->id, ['topic' => 'Getting tariff classification right the first time']);
+            $workshopA->speakers()->attach($second->id, ['topic' => 'Getting tariff classification right the first time']);
 
             $workshopB = $this->event($chapter, [
                 'parent_id' => $expo->id,
@@ -127,7 +162,14 @@ class DatabaseSeeder extends Seeder
                 'capacity' => 8, 'ticket_price' => 75,
             ]);
             $this->fill($workshopB, $attendees, 8, 0); // sold out
-            $workshopB->speakers()->attach($speakers[0]->id, ['topic' => 'Sensors, alerts and what to do at 2 AM']);
+            $workshopB->speakers()->attach($lead->id, [
+                'topic' => 'Sensors, alerts and what to do at 2 AM',
+                'session_starts_at' => $workshopB->starts_at,
+                'session_ends_at' => $workshopB->ends_at,
+                'room' => 'Room 3C',
+                'instructions' => 'Eight participants with laptops. Bring the sensor kits from the organisers\' desk and arrive 30 minutes early for the projector check.',
+                'materials_due_at' => $expoStart->copy()->subDays(5)->setTime(17, 0),
+            ]);
 
             // 3. A summit whose registration has not opened yet (cutoff window rule).
             $summitStart = now()->addDays(75)->setTime(9, 30);
@@ -140,7 +182,11 @@ class DatabaseSeeder extends Seeder
                 'registration_closes_at' => $summitStart->copy()->subDays(7),
                 'capacity' => 150, 'ticket_price' => 320,
             ]);
-            $summit->speakers()->attach($speakers[0]->id, ['topic' => 'Keynote: paperless trade corridors']);
+            $summit->speakers()->attach($lead->id, ['topic' => 'Keynote: paperless trade corridors']);
+            if ($chapter->code === 'EUR') {
+                // One event still looking for speakers, so the "Open calls for speakers" list has something to show.
+                $summit->forceFill(['speaker_proposals_open' => true, 'speaker_proposals_close_at' => $summitStart->copy()->subDays(30)])->save();
+            }
 
             // 4. An event happening today, so the gate scanner can be demonstrated right away.
             $today = $this->event($chapter, [
@@ -153,6 +199,13 @@ class DatabaseSeeder extends Seeder
                 'capacity' => 30, 'ticket_price' => 0,
             ]);
             $this->fill($today, $attendees, 14, 0.3, $gate, $isSoutheastAsia ? $demoAttendee : null, false);
+            $today->speakers()->attach($lead->id, [
+                'topic' => 'What the new trade rules mean for members',
+                'session_starts_at' => now()->addHour()->startOfHour(),
+                'session_ends_at' => now()->addHour()->startOfHour()->addMinutes(45),
+                'room' => 'Hall B',
+                'instructions' => 'A 30-minute talk, then 15 minutes of questions. The chapter manager introduces you.',
+            ]);
 
             // A sample private file attendees can download once registered.
             $path = "materials/{$expo->id}/exhibitor-guide.txt";
@@ -172,11 +225,7 @@ class DatabaseSeeder extends Seeder
         $this->gateStaffId = $southeastAsiaGate->id;
         $this->philippineRegions($southeastAsia, $southeastAsiaGate, $attendees, $speakers);
 
-        $this->pastYear($sets, $speakers);
-        $defaultSpeaker = $speakers->first();
-        Event::whereDoesntHave('speakers')->orderBy('id')->get()->each(
-            fn (Event $event) => $event->speakers()->attach($defaultSpeaker->id, ['topic' => 'Featured speaker'])
-        );
+        $this->pastYear($sets, $roster);
         $this->call(CoverPhotoSeeder::class);
     }
 
@@ -199,7 +248,14 @@ class DatabaseSeeder extends Seeder
             'capacity' => 100, 'ticket_price' => 120,
         ]);
         $this->fill($manila, $attendees, 18, 0, null, null, true, 1);
-        $manila->speakers()->attach($speakers[0]->id, ['topic' => 'Building resilient trade routes through Manila']);
+        $manila->speakers()->attach($speakers[0]->id, [
+            'topic' => 'Building resilient trade routes through Manila',
+            'session_starts_at' => $manilaStart->copy()->setTime(10, 0),
+            'session_ends_at' => $manilaStart->copy()->setTime(11, 0),
+            'room' => 'Plenary Hall',
+            'instructions' => 'Slides in 16:9. Send them by the deadline so the AV team can load them before the doors open.',
+            'materials_due_at' => $manilaStart->copy()->subDays(7)->setTime(17, 0),
+        ]);
 
         $cebuStart = now()->addDays(40)->setTime(9, 0);
         $cebu = $this->event($chapter, [
@@ -213,6 +269,12 @@ class DatabaseSeeder extends Seeder
         ]);
         $this->fill($cebu, $attendees, 16, 0, null, null, true, 1);
         $cebu->speakers()->attach($speakers[1]->id, ['topic' => 'Inter-island shipping after the new port rules']);
+        // An invitation still waiting for the demo speaker's answer.
+        $cebu->speakerInvitations()->attach($speakers[0]->id, [
+            'topic' => 'Panel: what the new port rules change for shippers',
+            'status' => Event::SPEAKER_INVITED,
+            'invited_by' => $this->organizerId,
+        ]);
 
         $davaoStart = now()->addDays(55)->setTime(9, 0);
         $davao = $this->event($chapter, [
@@ -247,9 +309,9 @@ class DatabaseSeeder extends Seeder
      * Adds roughly 2,000 records: 210 attendees, 12 events, about 850 tickets and 700 gate scans.
      *
      * @param  array<int, array{0: Chapter, 1: string, 2: string, 3: User}>  $sets
-     * @param  Collection<int, User>  $speakers
+     * @param  array<string, array{0: User, 1: User}>  $roster  each chapter's lead and workshop speaker
      */
-    private function pastYear(array $sets, Collection $speakers): void
+    private function pastYear(array $sets, array $roster): void
     {
         $crowd = User::factory()->count(210)->create();
 
@@ -278,7 +340,7 @@ class DatabaseSeeder extends Seeder
                         'ticket_price' => $price,
                         'description' => 'Hosted by the '.$chapter->name.'. Practitioners share what is working now, with time to meet suppliers and peers.',
                     ]);
-                $event->speakers()->attach($speakers[$i % $speakers->count()]->id, ['topic' => $topic]);
+                $event->speakers()->attach($roster[$chapter->code][$i % 2]->id, ['topic' => $topic]);
                 $event->staff()->syncWithoutDetaching([
                     $gate->id => ['assigned_by' => $this->organizerId],
                 ]);
@@ -333,10 +395,12 @@ class DatabaseSeeder extends Seeder
         $nameParts = preg_split('/\s+/u', trim($name), -1, PREG_SPLIT_NO_EMPTY) ?: [];
         $lastName = count($nameParts) > 1 ? array_pop($nameParts) : null;
 
-        return User::create([
+        // Demo addresses are confirmed up front, so every demo account signs straight in.
+        return User::forceCreate([
             'first_name' => implode(' ', $nameParts) ?: $name,
             'last_name' => $lastName,
             'email' => $email,
+            'email_verified_at' => now(),
             'password' => 'password', // hashed by the model cast
             'role' => $role,
             'company' => $company,
@@ -397,7 +461,16 @@ class DatabaseSeeder extends Seeder
                 'amount_paid' => $event->ticket_price,
                 'checked_in_at' => $scannedAt,
             ]);
-            $registration->forceFill(['created_at' => $registeredAt, 'updated_at' => $scannedAt ?? $registeredAt])->saveQuietly();
+            // A confirmed ticket was paid and verified (or was free), exactly as the registration flow leaves it.
+            $paid = (float) $event->ticket_price > 0;
+            $registration->forceFill([
+                'payment_status' => $paid ? Registration::PAYMENT_VERIFIED : Registration::PAYMENT_NOT_REQUIRED,
+                'payment_method' => $paid ? 'bank_transfer' : null,
+                'payment_reference' => $paid ? 'TRX-'.mt_rand(10000000, 99999999) : null,
+                'paid_at' => $paid ? $registeredAt : null,
+                'created_at' => $registeredAt,
+                'updated_at' => $scannedAt ?? $registeredAt,
+            ])->saveQuietly();
 
             if ($checkedIn) {
                 $log = new CheckIn([

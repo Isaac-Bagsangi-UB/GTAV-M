@@ -47,12 +47,12 @@ class MaterialFilesTest extends TestCase
         $this->actingAs($manager)->post(route('materials.store', $event), [
             'title' => 'Too big',
             'file' => UploadedFile::fake()->create('huge.pdf', 20481, 'application/pdf'),
-        ])->assertSessionHasErrors('file');
+        ])->assertSessionHasErrorsIn('material', 'file');
 
         $this->actingAs($manager)->post(route('materials.store', $event), [
             'title' => 'Program',
             'file' => UploadedFile::fake()->create('setup.exe', 10, 'application/x-msdownload'),
-        ])->assertSessionHasErrors('file');
+        ])->assertSessionHasErrorsIn('material', 'file');
 
         $this->assertDatabaseCount('materials', 0);
     }
@@ -97,5 +97,17 @@ class MaterialFilesTest extends TestCase
         Storage::disk('local')->delete($material->path);
 
         $this->actingAs($ticket->user)->get(route('materials.download', $material))->assertNotFound();
+    }
+
+    public function test_a_deactivated_uploader_loses_access_but_ticket_holders_keep_the_file(): void
+    {
+        $material = Material::factory()->create();
+        $ticket = Registration::factory()->for($material->event)->create();
+        $uploader = $material->uploader;
+        $uploader->forceFill(['deactivated_at' => now()])->save();
+
+        $this->actingAs($uploader)->get(route('materials.download', $material))->assertRedirect(route('login'));
+        $this->actingAs($ticket->user)->get(route('materials.download', $material))->assertOk();
+        Storage::disk('local')->assertExists($material->path);
     }
 }

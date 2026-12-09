@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
 use App\Models\Event;
 use App\Models\User;
+use App\Notifications\GateAssignmentChanged;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -34,7 +35,7 @@ class EventStaffController extends Controller
             'staff_id' => ['required', Rule::exists('users', 'id')->where(fn ($q) => $q
                 ->where('role', User::ROLE_GATE)
                 ->where('chapter_id', $event->chapter_id)
-                ->whereNull('deactivated_at'))],
+                ->where(fn ($q) => User::constrainToActive($q)))],
         ], [
             'staff_id.exists' => 'Choose an active gate staff member of this event\'s chapter.',
         ]);
@@ -42,6 +43,8 @@ class EventStaffController extends Controller
         $event->staff()->syncWithoutDetaching([$data['staff_id'] => ['assigned_by' => $request->user()->id]]);
         $member = User::find($data['staff_id']);
         AuditLog::record('event.staff_assigned', 'Assigned gate staff '.$member->name.' to "'.$event->title.'"', subject: $event, new: ['staff' => $member->name]);
+
+        $member->notify(new GateAssignmentChanged($event, assigned: true));
 
         return back()->with('success', $member->name.' can now scan tickets for this event.');
     }
@@ -56,6 +59,8 @@ class EventStaffController extends Controller
 
         $event->staff()->detach($user->id);
         AuditLog::record('event.staff_removed', 'Removed gate staff '.$user->name.' from "'.$event->title.'"', subject: $event, old: ['staff' => $user->name]);
+
+        $user->notify(new GateAssignmentChanged($event, assigned: false));
 
         return back()->with('success', $user->name.' can no longer scan tickets for this event.');
     }

@@ -21,7 +21,7 @@
                                 <option value="attendee" @selected(old('role', 'attendee') === 'attendee')>Corporate Attendee</option>
                                 <option value="speaker" @selected(old('role') === 'speaker')>Guest Speaker</option>
                             </select>
-                            <div class="hint">Speakers are assigned to sessions by a chapter manager.</div>
+                            <div class="hint">Speakers are assigned to sessions by a chapter manager, or apply where an event has a call for speakers open.</div>
                             @error('role') <div class="error">{{ $message }}</div> @enderror
                         </div>
                         <div class="field">

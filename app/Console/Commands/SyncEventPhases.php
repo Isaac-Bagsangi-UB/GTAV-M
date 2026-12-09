@@ -22,7 +22,7 @@ class SyncEventPhases extends Command
         $changed = 0;
 
         Event::whereNull('archived_at')
-            ->withCount('confirmedRegistrations')
+            ->withCount(['confirmedRegistrations', 'pendingRegistrations'])
             ->chunkById(200, function ($events) use ($lifecycle, &$changed) {
                 foreach ($events as $event) {
                     $changed += (int) $lifecycle->syncPhase($event);

@@ -3,27 +3,37 @@
 namespace App\Notifications;
 
 use App\Models\Event;
-use Illuminate\Bus\Queueable;
-use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
-use Illuminate\Notifications\Notification;
 
 /** Tells ticket holders that the date, time or venue of their event has changed. */
-class EventScheduleChanged extends Notification implements ShouldQueue
+class EventScheduleChanged extends SignalNotification
 {
-    use Queueable;
+    protected string $category = 'events';
 
     /**
      * @param  array<string, array{from: string, to: string}>  $changes  readable before and after values, keyed by field label
      */
-    public function __construct(public Event $event, public array $changes) {}
-
-    /**
-     * @return array<int, string>
-     */
-    public function via(object $notifiable): array
+    public function __construct(public Event $event, public array $changes, public bool $forGateStaff = false)
     {
-        return ['mail', 'database'];
+        $this->afterCommit();
+        $this->mail = ! $forGateStaff;
+        $this->category = $forGateStaff ? 'assignments' : 'events';
+    }
+
+    public function signal(object $notifiable): array
+    {
+        return [
+            'kind' => 'announcement',
+            'title' => 'Event updated: '.$this->event->title,
+            'body' => collect($this->changes)->map(fn ($change, $label) => $label.': '.$change['from'].' → '.$change['to'])->implode('. ')
+                .($this->forGateStaff ? '. Plan your shift at the gate for the new details.' : '. Your ticket stays valid.'),
+            'event' => $this->event->title,
+            'event_id' => $this->event->id,
+            'changes' => $this->changes,
+            'action' => $this->forGateStaff
+                ? ['url' => route('gate.events'), 'label' => 'See my events']
+                : ['url' => route('events.show', $this->event), 'label' => 'View the event'],
+        ];
     }
 
     public function toMail(object $notifiable): MailMessage
@@ -40,17 +50,5 @@ class EventScheduleChanged extends Notification implements ShouldQueue
         return $mail
             ->line('Your ticket stays valid. If you can no longer attend, you can cancel your registration.')
             ->action('View the event', route('events.show', $this->event));
-    }
-
-    /**
-     * @return array<string, mixed>
-     */
-    public function toArray(object $notifiable): array
-    {
-        return [
-            'event_id' => $this->event->id,
-            'title' => $this->event->title,
-            'changes' => $this->changes,
-        ];
     }
 }

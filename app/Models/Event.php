@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Carbon\CarbonInterface;
 use Database\Factories\EventFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -62,6 +63,12 @@ class Event extends Model
     ];
 
     /** Stages in which nothing about the event itself can change any more. */
+    public const SPEAKER_INVITED = 'invited';
+
+    public const SPEAKER_CONFIRMED = 'confirmed';
+
+    public const SPEAKER_DECLINED = 'declined';
+
     public const FINAL_PHASES = ['completed', 'cancelled', 'archived'];
 
     /** Stages in which the event is public and has not started yet. */
@@ -93,6 +100,8 @@ class Event extends Model
             'registration_closed_at' => 'datetime',
             'cancelled_at' => 'datetime',
             'archived_at' => 'datetime',
+            'speaker_proposals_open' => 'boolean',
+            'speaker_proposals_close_at' => 'datetime',
             'capacity' => 'integer',
             'ticket_price' => 'decimal:2',
             'chapter_id' => 'integer',
@@ -135,6 +144,12 @@ class Event extends Model
         return $this->hasMany(Registration::class)->where('registrations.status', Registration::CONFIRMED);
     }
 
+    /** Registrations waiting for their payment to be verified. Each holds a seat meanwhile. */
+    public function pendingRegistrations(): HasMany
+    {
+        return $this->hasMany(Registration::class)->where('registrations.status', Registration::PENDING);
+    }
+
     /** People holding a ticket for this event, joined through the registrations pivot table. */
     public function attendees(): BelongsToMany
     {
@@ -143,9 +158,73 @@ class Event extends Model
             ->withTimestamps();
     }
 
+    /** Speakers who agreed to speak: the programme the public sees and the people who may share materials. */
     public function speakers(): BelongsToMany
     {
-        return $this->belongsToMany(User::class, 'event_speaker')->withPivot('topic')->withTimestamps();
+        return $this->belongsToMany(User::class, 'event_speaker')
+            ->using(SpeakerAssignment::class)
+            ->withPivotValue('status', self::SPEAKER_CONFIRMED)
+            ->withPivot(SpeakerAssignment::COLUMNS)
+            ->withTimestamps();
+    }
+
+    /** Every speaker invitation for this event, whatever the reply: invited, confirmed or declined. */
+    public function speakerInvitations(): BelongsToMany
+    {
+        return $this->belongsToMany(User::class, 'event_speaker')
+            ->using(SpeakerAssignment::class)
+            ->withPivot(SpeakerAssignment::COLUMNS)
+            ->withTimestamps();
+    }
+
+    public function speakerProposals(): HasMany
+    {
+        return $this->hasMany(SpeakerProposal::class);
+    }
+
+    /** Whether guest speakers can send a proposal for this event right now. */
+    public function acceptsSpeakerProposals(): bool
+    {
+        return $this->speakerProposalBlocker() === null;
+    }
+
+    /** Why the call for speakers is not taking proposals, or null while it is. */
+    public function speakerProposalBlocker(): ?string
+    {
+        return match (true) {
+            ! $this->speaker_proposals_open => 'This event is not taking speaker proposals.',
+            $this->status !== 'published' || $this->isReadOnly() => 'This event is not taking speaker proposals.',
+            $this->starts_at->isPast() => 'This event has already started.',
+            $this->speaker_proposals_close_at !== null && $this->speaker_proposals_close_at->isPast() => 'The call for speakers closed on '.$this->speaker_proposals_close_at->format('M j, Y').'.',
+            default => null,
+        };
+    }
+
+    /**
+     * Why a guest speaker cannot add, replace or remove their own materials for this event right now, or null when
+     * they can: only confirmed speakers, only while the event is on, and not after their materials deadline.
+     */
+    public function speakerMaterialsBlocker(?SpeakerAssignment $assignment): ?string
+    {
+        return match (true) {
+            $assignment === null || ! $assignment->isConfirmed() => 'Only the confirmed speakers of this event can submit materials.',
+            $this->status === 'cancelled' => 'This event was cancelled, so materials can no longer be changed.',
+            $this->isReadOnly() => $this->readOnlyReason(),
+            $this->ends_at->isPast() => 'This event is over, so materials can no longer be changed.',
+            $assignment->materialsDeadlinePassed() => 'The deadline for materials passed on '.$assignment->materials_due_at->format('M j, Y g:i A').'. Ask the organisers to upload changes for you.',
+            default => null,
+        };
+    }
+
+    /** Whether a speaker invitation for this event can still be accepted or declined. */
+    public function speakerReplyBlocker(): ?string
+    {
+        return match (true) {
+            $this->status === 'cancelled' => 'This event was cancelled.',
+            $this->isReadOnly() => $this->readOnlyReason(),
+            $this->ends_at->isPast() => 'This event is over.',
+            default => null,
+        };
     }
 
     public function staff(): BelongsToMany
@@ -158,6 +237,12 @@ class Event extends Model
     public function materials(): HasMany
     {
         return $this->hasMany(Material::class)->latest();
+    }
+
+    /** Materials attendees may see: organiser uploads, and speaker submissions once an organiser approved them. */
+    public function publishedMaterials(): HasMany
+    {
+        return $this->materials()->where('status', Material::APPROVED);
     }
 
     public function checkIns(): HasMany
@@ -194,7 +279,7 @@ class Event extends Model
 
         $query->whereNull('events.archived_at');
         $now = now();
-        $full = fn (Builder $q) => $q->whereRaw('events.capacity <= (select count(*) from registrations where registrations.event_id = events.id and registrations.status = ?)', [Registration::CONFIRMED]);
+        $full = fn (Builder $q) => $q->whereRaw('events.capacity <= (select count(*) from registrations where registrations.event_id = events.id and registrations.status in (?, ?))', Registration::HOLDS_SEAT);
         $published = fn () => $query->where('events.status', 'published');
 
         return match ($phase) {
@@ -234,7 +319,7 @@ class Event extends Model
             ->whereNull('parent_id')
             ->where('ends_at', '>=', now())
             ->with('chapter')
-            ->withCount(['confirmedRegistrations', 'children as sessions_count' => fn ($q) => $q->where('status', 'published')]);
+            ->withCount(['confirmedRegistrations', 'pendingRegistrations', 'children as sessions_count' => fn ($q) => $q->where('status', 'published')]);
 
         return $mainEvents()
             ->where('starts_at', '<=', now()->addDays(120))
@@ -256,9 +341,23 @@ class Event extends Model
         return $this->confirmedRegistrations()->count();
     }
 
+    /** Registrations waiting for payment verification (uses a preloaded pending_registrations_count when present). */
+    public function pendingCount(): int
+    {
+        if (array_key_exists('pending_registrations_count', $this->attributes)) {
+            return (int) $this->attributes['pending_registrations_count'];
+        }
+        if (! $this->exists) {
+            return 0;
+        }
+
+        return $this->pendingRegistrations()->count();
+    }
+
+    /** Seats still free: confirmed tickets and payments awaiting verification both hold a seat. */
     public function seatsLeft(): int
     {
-        return max(0, $this->capacity - $this->confirmedCount());
+        return max(0, $this->capacity - $this->confirmedCount() - $this->pendingCount());
     }
 
     public function fillPercent(): int
@@ -323,6 +422,40 @@ class Event extends Model
             now()->lt($this->registration_opens_at) => 'opens_soon',
             $this->registrationState() === 'open' => 'registration_open',
             default => 'registration_closed',
+        };
+    }
+
+    /**
+     * Whether the gate may admit people now: from a few hours before the start (doors open) until the event ends.
+     * open, not_yet (doors not open), ended, cancelled, or closed (draft, unpublished or archived: never scanned).
+     */
+    public function admissionState(): string
+    {
+        return match (true) {
+            $this->status === 'cancelled' => 'cancelled',
+            $this->archived_at !== null || $this->status !== 'published' => 'closed',
+            $this->ends_at->isPast() => 'ended',
+            now()->lt($this->admissionOpensAt()) => 'not_yet',
+            default => 'open',
+        };
+    }
+
+    /** Doors open this long before the start, so early arrivals can be admitted. */
+    public const ADMISSION_OPENS_HOURS_BEFORE = 3;
+
+    public function admissionOpensAt(): CarbonInterface
+    {
+        return $this->starts_at->copy()->subHours(self::ADMISSION_OPENS_HOURS_BEFORE);
+    }
+
+    public function admissionLabel(): string
+    {
+        return match ($this->admissionState()) {
+            'open' => $this->starts_at->isFuture() ? 'Doors open' : 'Admitting now',
+            'not_yet' => 'Opens '.$this->admissionOpensAt()->format('M j, g:i A'),
+            'ended' => 'Event ended',
+            'cancelled' => 'Event cancelled',
+            default => 'Not open for admission',
         };
     }
 

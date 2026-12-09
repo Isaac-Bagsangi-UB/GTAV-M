@@ -9,9 +9,12 @@ use App\Models\Event;
 use App\Models\Material;
 use App\Models\Registration;
 use App\Models\User;
+use App\Notifications\ChapterStatusChanged;
+use App\Support\Recipients;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -63,7 +66,7 @@ class ChapterGovernance
                 ->whereHas('event', fn (Builder $q) => $q->where('ends_at', '<', now()))->count(),
             'materials' => Material::query()->whereIn('event_id', $eventIds())->count(),
             'users' => $chapter->users()->count(),
-            'active_users' => $chapter->users()->whereNull('deactivated_at')->count(),
+            'active_users' => $chapter->users()->active()->count(),
             'managers' => $chapter->managers()->count(),
             'financial_records' => $registrations()->where('amount_paid', '>', 0)->count(),
             'revenue' => (float) $registrations()->where('status', Registration::CONFIRMED)->sum('amount_paid'),
@@ -283,6 +286,11 @@ class ChapterGovernance
             old: ['status' => Chapter::STATUSES[$from] ?? $from],
             new: array_filter(['status' => Chapter::STATUSES[$to], 'reason' => $reason]),
         );
+
+        // The chapter's managers hear about it, and every other administrator; the person who made the change does not.
+        $recipients = Recipients::chapterManagers($chapter->id)->merge(Recipients::administrators())
+            ->unique('id')->reject(fn (User $user) => $user->id === $actor->id);
+        Notification::send($recipients, new ChapterStatusChanged($chapter, $action, $reason));
     }
 
     /**

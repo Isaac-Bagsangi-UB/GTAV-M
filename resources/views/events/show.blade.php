@@ -21,7 +21,7 @@
     <div class="page-head">
         <div>
             @include('partials.breadcrumbs', ['trail' => array_merge(
-                ['Events' => route('events.index')],
+                $user?->hasRole('speaker') ? ['My assigned events' => route('speaker.events')] : ['Events' => route('events.index')],
                 $event->parent ? [$event->parent->title => route('events.show', $event->parent)] : [],
                 [$event->title => null]
             )])
@@ -147,6 +147,8 @@
         </div>
 
         <aside>
+            {{-- Guest speakers neither buy tickets nor reserve seats: they get the speaker card below instead. --}}
+            @unless ($user?->hasRole('speaker'))
             <div class="card">
                 @if ($event->starts_at->isFuture())
                     @php $untilStart = now()->diff($event->starts_at); @endphp
@@ -160,9 +162,9 @@
                 <div class="price" style="font-size:1.8rem">{{ $event->priceLabel() }}</div>
                 <p class="muted small">per attendee</p>
 
-                <div class="meter {{ $event->fillPercent() >= 85 ? 'hot' : '' }}"><span style="width: {{ $event->fillPercent() }}%"></span></div>
-                <p class="small" style="margin-top:6px">
-                    <strong>{{ number_format($event->seatsLeft()) }}</strong> of {{ number_format($event->capacity) }} seats left
+                <div class="meter {{ $event->fillPercent() >= 85 ? 'hot' : '' }}" data-seats-meter><span style="width: {{ $event->fillPercent() }}%"></span></div>
+                <p class="small" style="margin-top:6px" @if ($event->isPublic()) data-live-seats="{{ $event->id }}" @endif>
+                    <strong data-seats-left>{{ number_format($event->seatsLeft()) }}</strong> of {{ number_format($event->capacity) }} seats left
                 </p>
 
                 @if ($event->status === 'cancelled')
@@ -170,7 +172,16 @@
                         <strong>This event was cancelled.</strong> {{ $event->cancellation_reason }}
                     </div>
                 @endif
-                @if ($isRegistered && $event->status !== 'cancelled')
+                @if ($registration?->isPending() && $event->status !== 'cancelled')
+                    <div class="signal-inline signal-pending" role="status" data-pending-registration="{{ route('registrations.status', $registration) }}">
+                        @include('partials.icon', ['name' => 'clock'])
+                        <div>
+                            <strong>Payment awaiting verification</strong>
+                            <p>Your seat is held. Reference <span class="mono">{{ $registration->reference_code }}</span>; your entry pass is issued as soon as the payment is checked.</p>
+                        </div>
+                    </div>
+                    <p class="small" style="margin-top:10px"><a href="{{ route('registrations.index') }}">Go to my passes</a></p>
+                @elseif ($isRegistered && $event->status !== 'cancelled')
                     <div class="flash flash-success" style="margin-bottom:12px">
                         You are registered. Reference <strong class="mono">{{ $registration->reference_code }}</strong>
                     </div>
@@ -185,8 +196,27 @@
                     @endif
                 @elseif ($user->hasRole('attendee'))
                     @if ($state === 'open')
-                        <form method="POST" action="{{ route('registrations.store', $event) }}">
+                        <form method="POST" action="{{ route('registrations.store', $event) }}" class="register-form" data-busy-label="Registering…">
                             @csrf
+                            @if ((float) $event->ticket_price > 0)
+                                {{-- Payment is made outside the site; staff check the reference before the ticket is issued. --}}
+                                <fieldset class="payment-fields">
+                                    <legend>How did you pay?</legend>
+                                    @foreach (\App\Models\Registration::PAYMENT_METHODS as $value => $label)
+                                        <label class="choice">
+                                            <input type="radio" name="payment_method" value="{{ $value }}" required @checked(old('payment_method', 'bank_transfer') === $value)>
+                                            <span>{{ $label }}</span>
+                                        </label>
+                                    @endforeach
+                                    @error('payment_method')<p class="error" id="payment-method-error">{{ $message }}</p>@enderror
+                                    <label for="payment_reference">Transfer or purchase order reference</label>
+                                    <input id="payment_reference" name="payment_reference" type="text" maxlength="120" required autocomplete="off"
+                                           value="{{ old('payment_reference') }}" class="mono" placeholder="e.g. TRX-20261208-4471"
+                                           aria-describedby="payment-reference-help @error('payment_reference') payment-reference-error @enderror" @error('payment_reference') aria-invalid="true" @enderror>
+                                    <p class="muted small" id="payment-reference-help">Your seat is held at once. The ticket is issued when the chapter has checked the payment, usually within one working day.</p>
+                                    @error('payment_reference')<p class="error" id="payment-reference-error">{{ $message }}</p>@enderror
+                                </fieldset>
+                            @endif
                             <button class="btn btn-primary" type="submit">@include('partials.icon', ['name' => 'ticket'])Register for {{ $event->priceLabel() }}</button>
                         </form>
                         <p class="muted small" style="margin-top:10px">Registration closes {{ $event->registration_closes_at->format('M j, g:i A') }}.</p>
@@ -218,6 +248,91 @@
                     <button class="btn btn-sm" type="button" data-share hidden><span data-share-label>Share event</span></button>
                 </div>
             </div>
+            @endunless
+
+            @php
+                $callOpen = $event->acceptsSpeakerProposals();
+                $isSpeakerAccount = $user?->hasRole('speaker') ?? false;
+                $proposalErrors = $errors->getBag('proposal');
+            @endphp
+            @if ($isSpeakerAccount && ($speakerStatus === 'confirmed' || $speakerStatus === 'invited' || $proposal || $callOpen))
+                <div @class(['card', 'speak-card', 'is-first' => true]) id="speak">
+                    <h2>@include('partials.icon', ['name' => 'mic'])Speak at this event</h2>
+                    @if ($speakerStatus === 'confirmed')
+                        <p class="small">You are on the programme for this event.</p>
+                        <a class="btn btn-sm" href="{{ route('speaker.sessions.show', $event) }}">Open my session</a>
+                    @elseif ($speakerStatus === 'invited')
+                        @if ($replyBlocker = $event->speakerReplyBlocker())
+                            <p class="small muted">You were invited to speak, but the invitation can no longer be answered: {{ lcfirst($replyBlocker) }}</p>
+                        @else
+                            <p class="small">The organisers invited you to speak. Accept to join the programme.</p>
+                            <div class="row-actions">
+                                <form method="POST" action="{{ route('speaker.invitations.accept', $event) }}">
+                                    @csrf
+                                    <button class="btn btn-primary btn-sm" type="submit">@include('partials.icon', ['name' => 'check'])Accept invitation</button>
+                                </form>
+                                <details class="row-reject">
+                                    <summary class="btn btn-ghost btn-sm">Decline</summary>
+                                    <form method="POST" action="{{ route('speaker.invitations.decline', $event) }}" class="row-reject-form">
+                                        @csrf
+                                        <label for="decline-note">Note for the organisers (optional)</label>
+                                        <textarea id="decline-note" name="response_note" rows="2" maxlength="500"></textarea>
+                                        <button class="btn btn-danger btn-sm" type="submit">Decline invitation</button>
+                                    </form>
+                                </details>
+                            </div>
+                        @endif
+                    @elseif ($proposal && $proposal->status !== 'withdrawn')
+                        <p class="small">Your proposal <strong>“{{ $proposal->topic }}”</strong> <span class="badge badge-proposal-{{ $proposal->status }}">{{ $proposal->statusLabel() }}</span></p>
+                        @if ($proposal->status === 'declined' && $proposal->decision_note)
+                            <p class="small muted">Note from the organisers: {{ $proposal->decision_note }}</p>
+                        @endif
+                        @if ($proposal->isPending())
+                            <p class="small muted">Sent {{ $proposal->created_at->diffForHumans() }}. You will be notified of the decision.</p>
+                            <form method="POST" action="{{ route('speaker.proposals.withdraw', $proposal) }}" data-confirm="Withdraw your proposal “{{ $proposal->topic }}”?" data-confirm-action="Withdraw proposal">
+                                @csrf
+                                <button class="btn btn-ghost btn-sm" type="submit">Withdraw proposal</button>
+                            </form>
+                        @endif
+                    @elseif ($callOpen)
+                        <p class="small">This event has a call for speakers open{{ $event->speaker_proposals_close_at ? ' until '.$event->speaker_proposals_close_at->format('M j, Y g:i A') : '' }}. The chapter reviews every proposal.</p>
+                        <details class="speak-apply" @if ($proposalErrors->any()) open @endif>
+                            <summary class="btn btn-primary btn-sm">@include('partials.icon', ['name' => 'mic'])Apply to speak</summary>
+                            <form method="POST" action="{{ route('speaker.proposals.store', $event) }}" class="speak-form">
+                                @csrf
+                                <div class="field">
+                                    <label for="proposal-topic">Session topic</label>
+                                    <input id="proposal-topic" name="topic" maxlength="160" required value="{{ old('topic') }}" @if ($proposalErrors->has('topic')) aria-invalid="true" aria-describedby="proposal-topic-error" @endif>
+                                    @if ($proposalErrors->has('topic'))<div class="error" id="proposal-topic-error">{{ $proposalErrors->first('topic') }}</div>@endif
+                                </div>
+                                <div class="field">
+                                    <label for="proposal-summary">Summary</label>
+                                    <textarea id="proposal-summary" name="summary" rows="4" maxlength="2000" required aria-describedby="proposal-summary-help @if ($proposalErrors->has('summary')) proposal-summary-error @endif" @if ($proposalErrors->has('summary')) aria-invalid="true" @endif>{{ old('summary') }}</textarea>
+                                    <span class="muted small" id="proposal-summary-help">What the audience will learn, in a few sentences.</span>
+                                    @if ($proposalErrors->has('summary'))<div class="error" id="proposal-summary-error">{{ $proposalErrors->first('summary') }}</div>@endif
+                                </div>
+                                <div class="field">
+                                    <label for="proposal-experience">Your experience (optional)</label>
+                                    <textarea id="proposal-experience" name="experience" rows="2" maxlength="1000">{{ old('experience') }}</textarea>
+                                    @if ($proposalErrors->has('experience'))<div class="error">{{ $proposalErrors->first('experience') }}</div>@endif
+                                </div>
+                                <div class="field">
+                                    <label for="proposal-link">Link to past talks or profile (optional)</label>
+                                    <input id="proposal-link" name="link" type="url" maxlength="255" placeholder="https://" value="{{ old('link') }}" @if ($proposalErrors->has('link')) aria-invalid="true" aria-describedby="proposal-link-error" @endif>
+                                    @if ($proposalErrors->has('link'))<div class="error" id="proposal-link-error">{{ $proposalErrors->first('link') }}</div>@endif
+                                </div>
+                                <button class="btn btn-primary btn-sm" type="submit">Send proposal</button>
+                            </form>
+                        </details>
+                    @endif
+                </div>
+            @elseif (! $user && $callOpen)
+                <div class="card speak-card">
+                    <h2>@include('partials.icon', ['name' => 'mic'])Call for speakers</h2>
+                    <p class="small">This event is taking speaker proposals{{ $event->speaker_proposals_close_at ? ' until '.$event->speaker_proposals_close_at->format('M j, Y') : '' }}.</p>
+                    <p class="small"><a href="{{ route('register') }}">Create a guest speaker account</a> or <a href="{{ route('login') }}">log in</a> to apply.</p>
+                </div>
+            @endif
         </aside>
     </div>
 @endsection

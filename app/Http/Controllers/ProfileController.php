@@ -2,8 +2,11 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Controllers\Auth\EmailVerificationController;
 use App\Models\AuditLog;
 use App\Models\User;
+use App\Notifications\SecurityAlert;
+use App\Rules\DeliverableEmail;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -27,11 +30,13 @@ class ProfileController extends Controller
     public function update(Request $request): RedirectResponse
     {
         $user = $request->user();
+        $request->merge(['email' => User::normalizeEmail($request->string('email')->toString())]);
 
         $data = $request->validateWithBag('details', [
             'first_name' => ['required', 'string', 'max:120'],
             'last_name' => ['required', 'string', 'max:120'],
-            'email' => ['required', 'email', 'max:255', Rule::unique('users', 'email')->ignore($user->id)],
+            'email' => ['bail', 'required', 'email', 'max:255', Rule::unique('users', 'email')->ignore($user->id),
+                Rule::when($request->input('email') !== $user->email, [new DeliverableEmail])],
             'company' => [Rule::requiredIf($user->hasRole(User::ROLE_ATTENDEE, User::ROLE_SPEAKER)), 'nullable', 'string', 'max:160'],
             'job_title' => ['nullable', 'string', 'max:120'],
             'phone' => ['nullable', 'string', 'max:40'],
@@ -47,10 +52,29 @@ class ProfileController extends Controller
         }
 
         $changed = array_keys($user->getDirty());
+        $oldEmail = $user->getOriginal('email');
+        $emailChanged = $user->isDirty('email');
+        if ($emailChanged) {
+            // A new address must be confirmed again before the account can be used. Someone signed in has finished
+            // setting up, so the old "invited, not set up yet" marker is cleared too (it also reads email_verified_at)
+            // and the account stays active; invited_by still records who invited them.
+            $user->email_verified_at = null;
+            $user->invited_at = null;
+        }
         $user->save();
         AuditLog::record('profile.updated', $user->email.' updated their profile ('.implode(', ', $changed).')', $user);
 
-        return back()->with('success', 'Your details are saved.');
+        if (! $emailChanged) {
+            return back()->with('success', 'Your details are saved.');
+        }
+
+        AuditLog::record('profile.email_changed', 'Sign-in email changed from '.$oldEmail.' to '.$user->email, $user,
+            old: ['email' => $oldEmail], new: ['email' => $user->email]);
+        $user->notify(new SecurityAlert('Your sign-in email was changed', 'Changed to '.$user->email.' on '.now()->format('M j, Y \a\t g:i A').'. If this was not you, contact an administrator now.', route('profile.edit'), 'Review my account'));
+
+        return EmailVerificationController::sendLink($user)
+            ? redirect()->route('verification.notice')->with('status', 'Your details are saved. Confirm your new address from the link we emailed to it.')
+            : redirect()->route('verification.notice')->with('error', 'Your details are saved, but the confirmation email could not be sent. Use "Send a new link" in a few minutes.');
     }
 
     public function updatePassword(Request $request): RedirectResponse
@@ -63,6 +87,8 @@ class ProfileController extends Controller
         $user = $request->user();
         $user->update(['password' => $request->input('password')]);
         AuditLog::record('profile.password_changed', $user->email.' changed their password', $user);
+        // Shown on every device the person is signed in on, so a change they did not make is noticed at once.
+        $user->notify(new SecurityAlert('Your password was changed', 'Changed on '.now()->format('M j, Y \a\t g:i A').'. If this was not you, reset your password now and contact an administrator.', route('profile.edit'), 'Review my account'));
 
         return back()->with('success', 'Your password is changed.');
     }

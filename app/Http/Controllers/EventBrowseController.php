@@ -8,6 +8,7 @@ use App\Models\Registration;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
@@ -32,8 +33,17 @@ class EventBrowseController extends Controller
      * The event feed: upcoming published events as ticket cards, with filters, counts per chapter and type,
      * and a note on each card about the visitor's own link to the event (their pass, their talk, their chapter).
      */
-    public function index(Request $request): View
+    public function index(Request $request): View|RedirectResponse
     {
+        // Venue Gate Staff do not browse the catalog: they work from the events assigned to them.
+        if ($request->user()?->hasRole(User::ROLE_GATE)) {
+            return redirect()->route('gate.events');
+        }
+        // Guest speakers work from their assignments; open calls for speakers are listed on their events page.
+        if ($request->user()?->hasRole(User::ROLE_SPEAKER)) {
+            return redirect()->route('speaker.events');
+        }
+
         $type = array_key_exists((string) $request->input('type'), Event::TYPES) ? $request->input('type') : null;
         $window = array_key_exists((string) $request->input('when'), self::WINDOWS) ? $request->input('when') : null;
         $onlyOpen = $request->boolean('open');
@@ -50,7 +60,7 @@ class EventBrowseController extends Controller
                 $q->where(fn ($w) => $w->where('title', 'like', $term)->orWhere('city', 'like', $term)->orWhere('venue', 'like', $term));
             })
             ->with(['chapter', 'parent'])
-            ->withCount('confirmedRegistrations')
+            ->withCount(['confirmedRegistrations', 'pendingRegistrations'])
             ->orderBy('starts_at', $past ? 'desc' : 'asc')
             ->paginate(12)
             ->withQueryString();
@@ -98,7 +108,7 @@ class EventBrowseController extends Controller
             ->where('starts_at', '>', now())
             ->where('registration_opens_at', '<=', now())
             ->where('registration_closes_at', '>=', now())
-            ->whereRaw('capacity > (select count(*) from registrations where registrations.event_id = events.id and registrations.status = ?)', [Registration::CONFIRMED]);
+            ->whereRaw('capacity > (select count(*) from registrations where registrations.event_id = events.id and registrations.status in (?, ?))', Registration::HOLDS_SEAT);
     }
 
     /**
@@ -139,14 +149,19 @@ class EventBrowseController extends Controller
         // Public events for everyone; drafts, unpublished and archived events only for the people linked to them.
         // Anyone else gets a plain 404, so the address does not even reveal that the event exists.
         abort_unless(Gate::forUser($user)->allows('view-event', $event), 404);
+        // Gate staff work from their assigned events only; any other event page is not theirs to browse.
+        abort_if($user?->hasRole(User::ROLE_GATE) && ! $event->staff()->whereKey($user->id)->exists(), 404);
+        // A guest speaker opens the events they are linked to (invited, speaking or proposed) and events whose call for
+        // speakers is open, so they can apply; no other event page is theirs to browse.
+        abort_if($user?->hasRole(User::ROLE_SPEAKER) && ! $this->speakerMayOpen($user, $event), 404);
 
         $event->load([
             'chapter',
             'parent',
             'organizer:id,first_name,last_name,company,role',
             'speakers:id,first_name,last_name,company',
-            'children' => fn ($q) => $q->visibleToPublic()->withCount('confirmedRegistrations'),
-        ])->loadCount('confirmedRegistrations');
+            'children' => fn ($q) => $q->visibleToPublic()->withCount(['confirmedRegistrations', 'pendingRegistrations']),
+        ])->loadCount(['confirmedRegistrations', 'pendingRegistrations']);
 
         // The gate roster is operational information: only for the event's managers and the staff themselves.
         $canSeeStaff = $user && (Gate::forUser($user)->allows('manage-event', $event) || $event->staff()->whereKey($user->id)->exists());
@@ -156,15 +171,33 @@ class EventBrowseController extends Controller
 
         $canAccessMaterials = $user && Gate::forUser($user)->allows('access-materials', $event);
 
+        // A guest speaker sees where they stand with this event: invited, on the programme, or their proposal.
+        $isSpeaker = $user?->hasRole(User::ROLE_SPEAKER) ?? false;
+
         return view('events.show', [
             'event' => $event,
+            'speakerStatus' => $isSpeaker ? $event->speakerInvitations()->whereKey($user->id)->first()?->pivot->status : null,
+            'proposal' => $isSpeaker ? $event->speakerProposals()->where('user_id', $user->id)->first() : null,
             'registration' => $user?->registrations()->where('event_id', $event->id)->first(),
             'canAccessMaterials' => $canAccessMaterials,
             'canSeeStaff' => $canSeeStaff,
-            'materials' => $canAccessMaterials ? $event->materials()->get() : collect(),
-            'materialCount' => $event->materials()->count(),
+            'materials' => $canAccessMaterials ? $event->publishedMaterials()->get() : collect(),
+            'materialCount' => $event->publishedMaterials()->count(),
             'structuredData' => $this->structuredData($event),
         ]);
+    }
+
+    private function speakerMayOpen(User $speaker, Event $event): bool
+    {
+        // The expo around a workshop they speak at, and the workshops inside an expo they speak at, count as theirs too.
+        $family = Event::query()
+            ->whereKey(array_filter([$event->id, $event->parent_id]))
+            ->orWhere('parent_id', $event->id)
+            ->pluck('id');
+
+        return $event->acceptsSpeakerProposals()
+            || $speaker->speakerInvitations()->whereIn('events.id', $family)->wherePivot('status', '!=', Event::SPEAKER_DECLINED)->exists()
+            || $event->speakerProposals()->where('user_id', $speaker->id)->exists();
     }
 
     /** Streams the event's venue photo from the private disk. Same visibility rule as the event page. */

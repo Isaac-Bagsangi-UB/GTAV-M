@@ -103,6 +103,22 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Account Invitations
+    |--------------------------------------------------------------------------
+    |
+    | The "set up your account" link an administrator's invitation emails: single use, valid for 72 hours (in
+    | minutes here), and kept apart from password resets so one cannot cancel the other. A link can be sent again
+    | once a minute at most.
+    |
+    */
+
+    'invitations' => [
+        'expire' => 4320,
+        'throttle' => 60,
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Password Confirmation Timeout
     |--------------------------------------------------------------------------
     |

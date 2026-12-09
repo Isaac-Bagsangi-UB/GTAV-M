@@ -40,7 +40,7 @@ class GateCheckInTest extends TestCase
         Sanctum::actingAs(User::factory()->gateStaffAt($event)->create());
 
         $this->postJson('/api/v1/checkins/scan', ['event_id' => $event->id, 'code' => $registration->reference_code])
-            ->assertJson(['instruction' => 'LET IN', 'tone' => 'ok']);
+            ->assertJson(['instruction' => 'LET IN', 'tone' => 'ok', 'label' => 'Success']);
 
         $this->postJson('/api/v1/checkins/scan', ['event_id' => $event->id, 'code' => $registration->reference_code])
             ->assertJson(['instruction' => 'ALREADY INSIDE', 'tone' => 'warn'])
@@ -80,7 +80,7 @@ class GateCheckInTest extends TestCase
         Sanctum::actingAs(User::factory()->gateStaffAt($event)->create());
 
         $this->postJson('/api/v1/checkins/scan', ['event_id' => $event->id, 'code' => 'EX-UNKNOWN0'])->assertNotFound()->assertJson(['result' => 'invalid']);
-        $this->postJson('/api/v1/checkins/scan', ['event_id' => $event->id, 'code' => $cancelled->reference_code])->assertUnprocessable()->assertJson(['result' => 'cancelled']);
+        $this->postJson('/api/v1/checkins/scan', ['event_id' => $event->id, 'code' => $cancelled->reference_code])->assertUnprocessable()->assertJson(['result' => 'voided']);
         $this->postJson('/api/v1/checkins/scan', ['event_id' => $event->id, 'code' => $otherEventPass->reference_code])->assertUnprocessable()->assertJson(['result' => 'wrong_event']);
     }
 

@@ -25,8 +25,8 @@ class RoleAccessTest extends TestCase
 
         $this->actingAs(User::factory()->admin()->create())->get('/dashboard')->assertRedirectToRoute('manage.dashboard');
         $this->actingAs(User::factory()->chapterManager($chapter)->create())->get('/dashboard')->assertRedirectToRoute('manage.dashboard');
-        $this->actingAs(User::factory()->create())->get('/dashboard')->assertRedirectToRoute('registrations.index');
-        $this->actingAs(User::factory()->speaker()->create())->get('/dashboard')->assertRedirectToRoute('speaker.sessions');
+        $this->actingAs(User::factory()->create())->get('/dashboard')->assertRedirectToRoute('attendee.dashboard');
+        $this->actingAs(User::factory()->speaker()->create())->get('/dashboard')->assertRedirectToRoute('speaker.dashboard');
         $this->actingAs(User::factory()->gateStaff($chapter)->create())->get('/dashboard')->assertRedirectToRoute('gate.scanner');
     }
 

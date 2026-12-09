@@ -2,14 +2,15 @@
 
 namespace App\Http\Middleware;
 
+use App\Support\SignOut;
 use Closure;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * Signs out anyone whose account was deactivated while they were signed in,
- * so deactivation takes effect on the next request rather than when the session expires.
+ * Signs out anyone whose account was suspended or deactivated while they were signed in (deny by default: only an
+ * active account may use the application), so the change takes effect on the next request rather than when the
+ * session expires.
  */
 class EnsureAccountIsActive
 {
@@ -22,14 +23,13 @@ class EnsureAccountIsActive
 
         if ($user && ! $user->isActive()) {
             if ($request->is('api/*') || $request->expectsJson()) {
-                abort(403, 'This account has been deactivated.');
+                abort(403, $user->blockedMessage());
             }
 
-            Auth::guard('web')->logout();
-            $request->session()->invalidate();
-            $request->session()->regenerateToken();
+            $message = $user->blockedMessage();
+            SignOut::end($request);
 
-            return redirect()->route('login')->withErrors(['email' => 'This account has been deactivated. Contact an administrator if you think this is a mistake.']);
+            return redirect()->route('login')->withErrors(['email' => $message]);
         }
 
         return $next($request);

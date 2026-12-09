@@ -2,11 +2,11 @@
 <li class="activity-row activity-{{ $row['status'] }}" data-key="{{ $row['key'] }}">
     <div class="activity-person">
         <strong>{{ $row['name'] }}</strong>
-        <span>{{ $row['company'] }}</span>
+        <span class="mono">{{ $row['reference'] }}</span>
     </div>
     <div class="activity-status">
         <span class="badge badge-{{ $row['status'] }}">{{ $row['status_label'] }}</span>
-        <span class="activity-detail">{{ $row['detail'] }}</span>
+        <span class="activity-detail">{{ $row['detail'] }}@if ($row['device']) · {{ $row['device'] }}@endif</span>
         @if ($row['repeat_note'])
             <span class="activity-repeat">{{ $row['repeat_note'] }}</span>
         @endif
